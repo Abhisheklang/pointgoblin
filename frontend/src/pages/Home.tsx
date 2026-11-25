@@ -308,15 +308,6 @@ export default function Home({ onSession }: HomeProps) {
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-5 text-small text-inksoft">
         <span>PointGoblin. A backend portfolio project.</span>
-        <span>
-          Developed by{" "}
-          <a
-            className="font-semibold text-ink hover:text-evergreen"
-            href="https://github.com/Abhisheklang"
-          >
-            Abhisheklang
-          </a>
-        </span>
       </footer>
     </div>
   );
