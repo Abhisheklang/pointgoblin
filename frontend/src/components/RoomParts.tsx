@@ -2,10 +2,10 @@ import type { Participant, RoundState, StoryItem } from "../types";
 
 export function PresenceList({
   participants,
-  votedNames,
+  votedIds,
 }: {
   participants: Participant[];
-  votedNames: string[];
+  votedIds: string[];
 }) {
   if (participants.length === 0) {
     return <p className="text-small text-inksoft">Waiting for people to arrive.</p>;
@@ -13,7 +13,7 @@ export function PresenceList({
   return (
     <ul className="flex flex-col gap-2.5" aria-label="People in this room">
       {participants.map((person) => {
-        const hasVoted = votedNames.includes(person.name);
+        const hasVoted = votedIds.includes(person.id);
         return (
           <li
             key={person.id}
@@ -94,13 +94,13 @@ export function StoryQueue({
               </span>
             </span>
           </span>
-          {isHost && story.status === "pending" && (
+          {isHost && (story.status === "pending" || story.status === "done") && (
             <button
               type="button"
               onClick={() => onActivate(story.id)}
               className="pg-btn pg-print-sm shrink-0 bg-paper px-2.5 py-1.5 text-small font-semibold text-ink hover:bg-parchment"
             >
-              Start
+              {story.status === "done" ? "Run again" : "Start"}
             </button>
           )}
         </li>
@@ -147,7 +147,7 @@ export function ResultsPanel({ round }: { round: RoundState }) {
         <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
           {results.votes.map((vote, index) => (
             <li
-              key={vote.name}
+              key={vote.id}
               className="pg-flip border-[1.5px] border-ink bg-paper px-3 py-3 text-center"
               style={{ animationDelay: `${index * 70}ms` }}
             >

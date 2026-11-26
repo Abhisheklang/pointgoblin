@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { ApiProblem, createRoom, joinRoom, login, register } from "../api";
 import Logo from "../components/Logo";
+import { DECK, cardLabel } from "../deck";
 import type { Session } from "../types";
 
 interface HomeProps {
@@ -10,14 +11,14 @@ interface HomeProps {
 
 type Mode = "create" | "join";
 
-const DECK_STRIP = ["0", "1", "2", "3", "5", "8", "13", "21", "?", "Pass"];
-
 function DeckStrip() {
   const row = (hidden: boolean) => (
     <span aria-hidden={hidden} className="flex shrink-0 items-center">
-      {DECK_STRIP.concat(DECK_STRIP).map((value, index) => (
+      {DECK.concat(DECK).map((value, index) => (
         <span key={index} className="flex items-center">
-          <span className="px-4 font-display text-heading font-black text-ink">{value}</span>
+          <span className="px-4 font-display text-heading font-black text-ink">
+            {cardLabel(value)}
+          </span>
           <span className="text-brassdeep" aria-hidden="true">
             ◆
           </span>
@@ -143,12 +144,14 @@ export default function Home({ onSession }: HomeProps) {
         </section>
 
         <section className="pg-enter pg-print bg-card p-5 sm:p-7" aria-label="Start">
-          <div className="grid grid-cols-2 gap-2.5" role="tablist" aria-label="Choose how to start">
+          <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Choose how to start">
             <button
               type="button"
-              role="tab"
-              aria-selected={mode === "create"}
-              onClick={() => setMode("create")}
+              aria-pressed={mode === "create"}
+              onClick={() => {
+                setMode("create");
+                setError("");
+              }}
               className={`pg-btn border-[1.5px] border-ink px-3 py-2.5 font-display text-body font-bold ${
                 mode === "create" ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-parchment"
               }`}
@@ -157,9 +160,11 @@ export default function Home({ onSession }: HomeProps) {
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={mode === "join"}
-              onClick={() => setMode("join")}
+              aria-pressed={mode === "join"}
+              onClick={() => {
+                setMode("join");
+                setError("");
+              }}
               className={`pg-btn border-[1.5px] border-ink px-3 py-2.5 font-display text-body font-bold ${
                 mode === "join" ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-parchment"
               }`}
@@ -223,7 +228,7 @@ export default function Home({ onSession }: HomeProps) {
                   required
                   minLength={hasAccount ? 1 : 8}
                   autoComplete={hasAccount ? "current-password" : "new-password"}
-                  placeholder="At least 8 characters"
+                  placeholder={hasAccount ? "Your password" : "At least 8 characters"}
                 />
               </div>
               <div>
@@ -248,7 +253,10 @@ export default function Home({ onSession }: HomeProps) {
               </button>
               <button
                 type="button"
-                onClick={() => setHasAccount(!hasAccount)}
+                onClick={() => {
+                  setHasAccount(!hasAccount);
+                  setError("");
+                }}
                 className="text-small font-semibold text-inksoft underline underline-offset-4 hover:text-evergreen"
               >
                 {hasAccount

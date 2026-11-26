@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { socketUrl } from "../api";
+import { cardLabel } from "../deck";
 import GithubIcon from "../components/GithubIcon";
 import Logo from "../components/Logo";
 import { PresenceList, ResultsPanel, RoomSkeleton, StoryQueue } from "../components/RoomParts";
@@ -13,45 +14,113 @@ interface RoomProps {
 
 export default function Room({ session, onLeave }: RoomProps) {
   const [state, setState] = useState<RoomState | null>(null);
+  const myIdRef = useRef<string | null>(null);
   const [isHost, setIsHost] = useState(session.isHostAccount);
   const [myVote, setMyVote] = useState<string | null>(null);
   const [storyTitle, setStoryTitle] = useState("");
   const [connected, setConnected] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState<
+    "connecting" | "live" | "reconnecting" | "failed"
+  >("connecting");
   const [notice, setNotice] = useState("");
+  const [confirmReset, setConfirmReset] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
-    const socket = new WebSocket(socketUrl(session.code, session.token));
-    socketRef.current = socket;
-    socket.onopen = () => setConnected(true);
-    socket.onclose = () => setConnected(false);
-    socket.onmessage = (event: MessageEvent<string>) => {
-      const message = JSON.parse(event.data) as SocketMessage;
-      if (message.type === "you") {
-        setIsHost(message.is_host);
-      } else {
-        setState(message);
-        if (message.round === null || !message.round.voted.includes(session.name)) {
-          setMyVote(null);
-        }
-      }
+    let cancelled = false;
+    let attempts = 0;
+    let timer: number | undefined;
+    const fatalCodes: Record<number, string> = {
+      4401: "Your session token has expired. Leave the room and join again.",
+      4403: "That token belongs to a different room. Leave the room and join again.",
+      4404: "That room no longer exists. Leave the room and check the code.",
     };
+
+    function connect() {
+      if (cancelled) {
+        return;
+      }
+      const socket = new WebSocket(socketUrl(session.code, session.token));
+      socketRef.current = socket;
+      socket.onopen = () => {
+        attempts = 0;
+        setConnected(true);
+        setConnectionStatus("live");
+      };
+      socket.onclose = (event: CloseEvent) => {
+        setConnected(false);
+        if (cancelled) {
+          return;
+        }
+        if (event.code in fatalCodes) {
+          setConnectionStatus("failed");
+          setNotice(fatalCodes[event.code]);
+          return;
+        }
+        attempts += 1;
+        if (attempts > 6) {
+          setConnectionStatus("failed");
+          setNotice("The connection was lost and could not be restored. Leave and rejoin.");
+          return;
+        }
+        setConnectionStatus("reconnecting");
+        timer = window.setTimeout(connect, Math.min(1000 * 2 ** (attempts - 1), 10000));
+      };
+      socket.onmessage = (event: MessageEvent<string>) => {
+        const message = JSON.parse(event.data) as SocketMessage;
+        if (message.type === "you") {
+          setIsHost(message.is_host);
+          myIdRef.current = message.id;
+        } else if (message.type === "error") {
+          setNotice(message.message);
+        } else {
+          setState(message);
+          if (
+            message.round === null ||
+            (myIdRef.current !== null && !message.round.voted.includes(myIdRef.current))
+          ) {
+            setMyVote(null);
+          }
+        }
+      };
+    }
+
+    connect();
     return () => {
-      socket.close();
+      cancelled = true;
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+      }
+      socketRef.current?.close();
       socketRef.current = null;
     };
   }, [session.code, session.token, session.name]);
 
-  function send(payload: Record<string, string>) {
+  useEffect(() => {
+    if (!notice) {
+      return;
+    }
+    const timer = window.setTimeout(() => setNotice(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  function send(payload: Record<string, string>): boolean {
     const socket = socketRef.current;
     if (socket && socket.readyState === WebSocket.OPEN) {
       socket.send(JSON.stringify(payload));
+      return true;
     }
+    return false;
   }
 
   function handleVote(value: string) {
-    setMyVote(value);
-    send({ action: "vote", value });
+    // Only mark the card as cast when the vote actually left the browser:
+    // a click while disconnected must never look like a counted vote (U4).
+    if (send({ action: "vote", value })) {
+      setMyVote(value);
+    } else {
+      setNotice("You are not connected right now. That vote was not sent.");
+    }
   }
 
   function handleAddStory(event: React.FormEvent) {
@@ -60,8 +129,24 @@ export default function Room({ session, onLeave }: RoomProps) {
     if (!title) {
       return;
     }
-    send({ action: "add_story", title });
-    setStoryTitle("");
+    if (send({ action: "add_story", title })) {
+      setStoryTitle("");
+    } else {
+      setNotice("You are not connected right now. That story was not added.");
+    }
+  }
+
+  function handleReset() {
+    // Reset permanently deletes every vote in the round, so it takes two
+    // clicks: the first arms the button, the second confirms (SEC8).
+    if (!confirmReset) {
+      setConfirmReset(true);
+      setNotice("Reset deletes every vote cast in this round. Click Confirm reset to go ahead.");
+      return;
+    }
+    setConfirmReset(false);
+    setMyVote(null);
+    send({ action: "reset" });
   }
 
   async function copyCode() {
@@ -90,7 +175,12 @@ export default function Room({ session, onLeave }: RoomProps) {
               className={`h-2 w-2 rounded-full ${connected ? "bg-evergreen" : "bg-clay"}`}
               aria-hidden="true"
             />
-            <span className="pg-kicker text-[0.62rem]">{connected ? "Live" : "Connecting"}</span>
+            <span className="pg-kicker text-[0.62rem]">
+              {connectionStatus === "live" && "Live"}
+              {connectionStatus === "connecting" && "Connecting"}
+              {connectionStatus === "reconnecting" && "Reconnecting"}
+              {connectionStatus === "failed" && "Connection failed"}
+            </span>
           </span>
           <button
             type="button"
@@ -102,7 +192,21 @@ export default function Room({ session, onLeave }: RoomProps) {
         </div>
       </header>
 
-      {state === null ? (
+      {state === null && connectionStatus === "failed" ? (
+        <main className="flex flex-1 flex-col items-start gap-3 py-10">
+          <h1 className="font-display text-title font-bold">The connection failed</h1>
+          <p className="max-w-md text-body text-inksoft">
+            {notice || "The room could not be reached."}
+          </p>
+          <button
+            type="button"
+            onClick={onLeave}
+            className="pg-btn pg-print-sm bg-ink px-4 py-2.5 font-semibold text-paper"
+          >
+            Leave room
+          </button>
+        </main>
+      ) : state === null ? (
         <div className="pt-6">
           <RoomSkeleton />
         </div>
@@ -148,7 +252,7 @@ export default function Room({ session, onLeave }: RoomProps) {
                 <div className="mt-3">
                   <PresenceList
                     participants={state.participants}
-                    votedNames={state.round?.voted ?? []}
+                    votedIds={state.round?.voted ?? []}
                   />
                 </div>
               </section>
@@ -210,7 +314,7 @@ export default function Room({ session, onLeave }: RoomProps) {
 
                     <ul className="mt-5 flex flex-wrap gap-2" aria-label="Seats at the table">
                       {state.participants.map((person) => {
-                        const hasVoted = (state.round?.voted ?? []).includes(person.name);
+                        const hasVoted = (state.round?.voted ?? []).includes(person.id);
                         return (
                           <li
                             key={person.id}
@@ -264,7 +368,7 @@ export default function Room({ session, onLeave }: RoomProps) {
                                 : "border-ink bg-card text-ink hover:bg-parchment"
                             } ${faceUp ? "opacity-60" : ""}`}
                           >
-                            {value === "pass" ? "Pass" : value}
+                            {cardLabel(value)}
                           </button>
                         );
                       })}
@@ -281,13 +385,10 @@ export default function Room({ session, onLeave }: RoomProps) {
                         </button>
                         <button
                           type="button"
-                          onClick={() => {
-                            setMyVote(null);
-                            send({ action: "reset" });
-                          }}
+                          onClick={handleReset}
                           className="pg-btn border-[1.5px] border-paper/60 px-4 py-2.5 font-semibold text-paper hover:bg-paper/10"
                         >
-                          Reset round
+                          {confirmReset ? "Confirm reset" : "Reset round"}
                         </button>
                       </div>
                     )}
