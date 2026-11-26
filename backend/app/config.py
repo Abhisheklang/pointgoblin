@@ -2,7 +2,13 @@
 
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+KNOWN_DEFAULT_JWT_SECRETS = {
+    "change-me-in-production",
+    "local-development-secret-change-me",
+}
 
 
 class Settings(BaseSettings):
@@ -11,6 +17,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_name: str = "PointGoblin"
+    environment: str = "production"
+    allow_insecure_jwt_secret: bool = False
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/pointgoblin"
     redis_url: str = "redis://localhost:6379/0"
     event_bus: str = "redis"
@@ -22,7 +30,24 @@ class Settings(BaseSettings):
     auth_rate_limit: int = 20
     room_rate_limit: int = 10
     rate_window_seconds: int = 60
+    ws_message_rate_limit: int = 120
+    ws_max_message_bytes: int = 64 * 1024
+    subscription_queue_maxsize: int = 50
+    ws_send_timeout_seconds: float = 10
+    presence_ttl_seconds: int = 300
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:8080"]
+
+    @model_validator(mode="after")
+    def reject_known_default_jwt_secret(self) -> "Settings":
+        """Fail closed on a shipped default secret outside explicit dev mode."""
+        dev_mode = self.environment == "dev" or self.allow_insecure_jwt_secret
+        if self.jwt_secret in KNOWN_DEFAULT_JWT_SECRETS and not dev_mode:
+            raise ValueError(
+                "JWT_SECRET is set to a known default value. Set JWT_SECRET to a "
+                "strong random secret, or set ENVIRONMENT=dev (or "
+                "ALLOW_INSECURE_JWT_SECRET=true) for local development only."
+            )
+        return self
 
 
 @lru_cache

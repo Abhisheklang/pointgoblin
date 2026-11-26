@@ -3,6 +3,7 @@
 import statistics
 from typing import Any
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import repositories
@@ -52,7 +53,10 @@ def collect_room_data(db: Session, room: Room) -> dict[str, Any]:
     thread so the event loop stays free for socket traffic.
     """
     stories = repositories.list_stories(db, room.id)
-    active = next((s for s in stories if s.status in ("active", "revealed")), None)
+    # One active-story selector for the whole app: repositories.get_active_story.
+    # The state clients see and the story cast_vote lands votes on both come
+    # from this function, so they can never diverge.
+    active = repositories.get_active_story(db, room.id)
     votes_data: list[dict[str, str]] = []
     if active is not None:
         votes_data = [
@@ -149,12 +153,31 @@ def reset_round(db: Session, room: Room, actor: dict[str, Any]) -> Story:
     return story
 
 
+def _activate_only(db: Session, room: Room, target: Story) -> Story:
+    """Make target the room's only active story, atomically.
+
+    The room row lock serializes concurrent activations, and deactivating
+    every other active or revealed story is a single bulk update inside the
+    same transaction as the activation, so a two-active state cannot be
+    committed: a racing activation either runs entirely before or entirely
+    after this one, and the later one deactivates the earlier one's story.
+    """
+    repositories.lock_room(db, room.id)
+    db.query(Story).filter(
+        Story.room_id == room.id,
+        Story.id != target.id,
+        Story.status.in_(["active", "revealed"]),
+    ).update({"status": "done"}, synchronize_session="fetch")
+    target.status = "active"
+    db.commit()
+    return target
+
+
 def add_story(db: Session, room: Room, actor: dict[str, Any], title: str) -> Story:
     require_host(room, actor)
     story = repositories.create_story(db, room.id, title)
     if repositories.get_active_story(db, room.id) is None:
-        story.status = "active"
-        db.commit()
+        _activate_only(db, room, story)
     return story
 
 
@@ -163,15 +186,17 @@ def activate_story(db: Session, room: Room, actor: dict[str, Any], story_id: str
     target = repositories.get_story(db, story_id)
     if target is None or target.room_id != room.id:
         raise not_found("That story does not exist in this room")
-    for story in repositories.list_stories(db, room.id):
-        if story.status in ("active", "revealed") and story.id != target.id:
-            story.status = "done"
-    target.status = "active"
-    db.commit()
-    return target
+    return _activate_only(db, room, target)
 
 
 def register_user(db: Session, email: str, name: str, password_hash: str) -> User:
     if repositories.get_user_by_email(db, email) is not None:
         raise bad_request("An account with that email already exists")
-    return repositories.create_user(db, email, name, password_hash)
+    try:
+        return repositories.create_user(db, email, name, password_hash)
+    except IntegrityError:
+        # A concurrent registration with the same email won the race between
+        # the check above and the insert. The loser gets the same duplicate
+        # email 400 the pre-check raises, never a 500.
+        db.rollback()
+        raise bad_request("An account with that email already exists") from None

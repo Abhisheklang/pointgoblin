@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from uuid import uuid4
 
 import bcrypt
 import jwt
@@ -22,6 +23,13 @@ def verify_password(password: str, password_hash: str) -> bool:
         return bcrypt.checkpw(password.encode(), password_hash.encode())
     except ValueError:
         return False
+
+
+# Precomputed bcrypt hash of a throwaway password. The login route verifies
+# against this when the email is unknown, so the unknown-email path pays the
+# same bcrypt cost as the wrong-password path and response timing no longer
+# reveals whether an account exists.
+DUMMY_PASSWORD_HASH = bcrypt.hashpw(b"dummy-password-for-timing-parity", bcrypt.gensalt()).decode()
 
 
 def create_token(subject: str, name: str, scope: str, minutes: int, room_code: str = "") -> str:
@@ -48,5 +56,7 @@ def create_user_token(user_id: str, name: str) -> str:
 
 
 def create_guest_token(room_code: str, name: str) -> str:
-    subject = f"guest:{room_code}:{name}"
+    # The random component keeps two guests who typed the same display name
+    # as separate identities; the name lives only in the name claim.
+    subject = f"guest:{room_code}:{uuid4().hex}"
     return create_token(subject, name, "guest", settings.guest_token_minutes, room_code)
