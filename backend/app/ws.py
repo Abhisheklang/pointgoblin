@@ -68,6 +68,12 @@ async def room_socket(websocket: WebSocket, code: str, token: str = "") -> None:
         room = services.require_room(db, code)
         room_code = room.code
         host_id = room.host_id
+        # User tokens are not room bound: a registered account that never
+        # joined the room is refused, exactly as on the REST routes (SEC6).
+        # Guest tokens were already bound to their room above.
+        if actor.get("scope") == "user" and not services.is_room_member(db, room, actor):
+            await websocket.close(code=4403)
+            return
     except AppError:
         await websocket.close(code=4404)
         db.close()
@@ -89,6 +95,7 @@ async def room_socket(websocket: WebSocket, code: str, token: str = "") -> None:
 
     subscription = None
     forward_task: asyncio.Task[None] | None = None
+    presence_task: asyncio.Task[None] | None = None
     presence_set = False
     try:
         # Every setup step runs inside the try whose finally removes the
@@ -127,14 +134,70 @@ async def room_socket(websocket: WebSocket, code: str, token: str = "") -> None:
                     except Exception:
                         pass
                     return
+                except Exception:
+                    # Any other send failure means the transport is broken
+                    # (K3): log it and close the socket. Returning ends the
+                    # forwarding task, and the receive loop below treats a
+                    # finished forwarding task as a dead connection, so the
+                    # client cannot keep voting blind on a half alive socket.
+                    logger.exception("Closing a websocket whose send failed")
+                    try:
+                        await asyncio.wait_for(
+                            websocket.close(), timeout=ws_settings.ws_send_timeout_seconds
+                        )
+                    except Exception:
+                        pass
+                    return
 
         forward_task = asyncio.create_task(forward_events())
+
+        async def refresh_presence() -> None:
+            # Presence entries expire at presence_ttl_seconds so a crashed
+            # session does not linger as a ghost (wave 2). A live connection
+            # has to refresh its own entry well before that deadline, or it
+            # vanishes from the participant list while still connected and
+            # able to vote (PG-A1). Only this connection refreshes its own
+            # key, so a disconnected participant still expires on schedule.
+            interval = max(0.5, ws_settings.presence_ttl_seconds / 3)
+            while True:
+                await asyncio.sleep(interval)
+                await bus.set_presence(room_code, key, str(actor["name"]), is_host)
+
+        presence_task = asyncio.create_task(refresh_presence())
         message_limiter = MessageRateLimiter(
             ws_settings.ws_message_rate_limit, ws_settings.rate_window_seconds
         )
         try:
             while True:
-                raw = await websocket.receive_text()
+                # Read raw messages and dispatch on type: receive_text()
+                # raises KeyError on a binary frame and kills the
+                # connection (PG-A2). Binary frames carry no action, so
+                # they are ignored and the connection survives.
+                # The read races the forwarding task (K3): if forwarding
+                # has ended, the connection is dead even if the client
+                # keeps sending, so stop instead of applying its actions.
+                receive_task = asyncio.ensure_future(websocket.receive())
+                done, _pending = await asyncio.wait(
+                    {receive_task, forward_task}, return_when=asyncio.FIRST_COMPLETED
+                )
+                if forward_task in done and receive_task not in done:
+                    receive_task.cancel()
+                    if not forward_task.cancelled() and forward_task.exception() is not None:
+                        logger.error(
+                            "Websocket forwarding task failed",
+                            exc_info=forward_task.exception(),
+                        )
+                    logger.warning("Closing a websocket whose forwarding task ended")
+                    break
+                message = receive_task.result()
+                if message["type"] == "websocket.disconnect":
+                    raise WebSocketDisconnect(message.get("code", 1000))
+                if message["type"] != "websocket.receive" or "text" not in message:
+                    continue
+                raw = message["text"]
+                # Any activity from a live connection also refreshes its
+                # presence entry, on top of the heartbeat above.
+                await bus.set_presence(room_code, key, str(actor["name"]), is_host)
                 if len(raw.encode("utf-8")) > ws_settings.ws_max_message_bytes:
                     logger.warning("Dropped an oversized websocket message")
                     continue
@@ -148,6 +211,8 @@ async def room_socket(websocket: WebSocket, code: str, token: str = "") -> None:
         except WebSocketDisconnect:
             pass
     finally:
+        if presence_task is not None:
+            presence_task.cancel()
         if forward_task is not None:
             forward_task.cancel()
         if subscription is not None:
