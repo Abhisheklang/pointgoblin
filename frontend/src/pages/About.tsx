@@ -8,7 +8,7 @@ const STEPS: Array<[string, string, string]> = [
   [
     "01",
     "Create or join",
-    "A host signs in and opens a room. Guests join with the six character code at the top of the host's screen. No account, no install.",
+    "A host signs in and opens a room. Guests join with the six character code at the top of the host's screen, with no account of their own.",
   ],
   [
     "02",

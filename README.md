@@ -1,6 +1,6 @@
 # PointGoblin: Real Time Planning Poker, a Backend Portfolio Project
 
-PointGoblin is a real time planning poker application built as a backend portfolio project. It demonstrates a production style stack: FastAPI, WebSockets, Redis pub sub across two API instances, PostgreSQL, JWT auth, Docker and a React front end, load tested with 300 concurrent clients in one room. A host opens a room, teammates join as guests with a short code, everyone votes in secret, and the host reveals all cards at the same moment. The result shows every vote, the average, and how much the team agrees.
+PointGoblin is a real time planning poker application built as a backend portfolio project. It uses FastAPI, WebSockets, Redis pub sub across two API instances, PostgreSQL, JWT auth, Docker and a React front end, and it was load tested with 300 concurrent clients in one room. A host opens a room, teammates join as guests with a short code, everyone votes in secret, and the host reveals all cards at the same moment. The result shows every vote, the average, and how much the team agrees.
 
 ![Planning poker results with average and agreement](screenshots/planning-poker-results-average-and-agreement-desktop.png)
 
@@ -58,7 +58,7 @@ The image above links to a screen recording of a real host and guest session, fr
 
 ## Architecture
 
-PointGoblin is split into a Python backend and a TypeScript frontend, with infrastructure that is designed to scale past one process.
+PointGoblin is split into a Python backend and a TypeScript frontend, and the backend can run as more than one API process.
 
 * **API**: Python with FastAPI. REST routes handle accounts, rooms, stories, and votes. A WebSocket endpoint streams room state.
 * **Layers**: Routes call services, services call repositories, and repositories own the database queries. Schemas validate every request and response.
@@ -144,7 +144,7 @@ Measured on the development virtual machine used for this build (a small shared 
 * One vote reached all 300 clients in 192 ms.
 * All 300 clients voting at once converged in 2.23 seconds, with 5,151 state messages delivered in total and zero server errors.
 
-A second script, `loadtest/cross_instance_check.py`, proves the scaling story: a guest connected to one API instance votes, and a host connected to a second instance receives the update through Redis.
+A second script, `loadtest/cross_instance_check.py`, checks the two instance setup: a guest connected to one API instance votes, and a host connected to a second instance receives the update through Redis.
 
 ## Known limits
 
@@ -155,7 +155,7 @@ A second script, `loadtest/cross_instance_check.py`, proves the scaling story: a
 
 ## Animation
 
-Motion in PointGoblin explains a change of state, nothing more. Durations and easing live in one place in the theme: 120 ms for small feedback, 200 ms for entrances, and 450 ms for the card reveal, which is the signature moment of the application. Animations use transforms and opacity only. When a person asks their system for reduced motion, the app honours it and the animations switch off.
+Motion in PointGoblin explains a change of state, nothing more. Durations and easing live in one place in the theme: 120 ms for small feedback, 200 ms for entrances, and 450 ms for the card reveal. Animations use transforms and opacity only. When a person asks their system for reduced motion, the app honours it and the animations switch off.
 
 ## Technical notes
 

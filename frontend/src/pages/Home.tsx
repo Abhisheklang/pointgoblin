@@ -38,7 +38,11 @@ function DeckStrip() {
 }
 
 export default function Home({ onSession }: HomeProps) {
-  const [mode, setMode] = useState<Mode>("create");
+  // The landing page links here with ?mode=join for its "Join with a code"
+  // button, so the join form is what that link promised.
+  const [mode, setMode] = useState<Mode>(() =>
+    new URLSearchParams(window.location.search).get("mode") === "join" ? "join" : "create",
+  );
   const [showAbout, setShowAbout] = useState(false);
   const [authName, setAuthName] = useState("");
   const [email, setEmail] = useState("");
@@ -132,13 +136,13 @@ export default function Home({ onSession }: HomeProps) {
                 Real time planning poker · FastAPI · WebSockets · Redis
               </p>
               <h1 className="mt-3 font-display text-[3.4rem] leading-[0.98] font-black sm:text-display">
-                Cards down.
-                <span className="block text-evergreen italic">Numbers honest.</span>
+                Votes stay hidden.
+                <span className="block text-evergreen italic">Until the host reveals.</span>
               </h1>
               <p className="mt-5 max-w-md text-body leading-relaxed text-inksoft">
-                PointGoblin runs a planning poker session the fair way. Everyone picks a card in
-                secret, the host reveals the whole table in one go, and the team lands on one number
-                it can defend.
+                A host opens a room and adds a story. Everyone picks a card in secret, the host
+                reveals all the cards at once, and the average and agreement score appear with the
+                results.
               </p>
               <div className="mt-8">
                 {[
