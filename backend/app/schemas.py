@@ -81,9 +81,3 @@ class CreateStoryRequest(BaseModel):
 
 class VoteRequest(BaseModel):
     value: str = Field(min_length=1, max_length=8)
-
-
-class RoomResponse(BaseModel):
-    code: str
-    name: str
-    host_name: str | None = None
