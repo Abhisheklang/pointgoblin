@@ -8,7 +8,7 @@ PointGoblin is a real time planning poker application built as a backend portfol
 
 Planning poker is an estimation technique built on one rule: nobody sees a vote until everybody has voted. The rule exists because of anchoring. The first number spoken in a call pulls every later number toward it, so the group ends up measuring confidence instead of the work. PointGoblin implements that rule in the protocol itself: before the reveal, room state carries voter names and a count, never values.
 
-This repository is a backend portfolio project. It exists to demonstrate, with running code and measured numbers:
+It exists to demonstrate, with running code and measured numbers:
 
 * A real time WebSocket API in FastAPI, with REST for accounts, rooms, and stories.
 * State shared across two API instances through Redis publish and subscribe, proven by a cross instance check.

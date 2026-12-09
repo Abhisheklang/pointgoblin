@@ -148,7 +148,6 @@ export default function Home({ onSession }: HomeProps) {
                 {[
                   ["01", "Votes stay hidden, so the loudest voice cannot anchor the room."],
                   ["02", "Guests join with a six character code. No account needed."],
-                  ["03", "Average and agreement appear the moment the cards flip."],
                 ].map(([num, text]) => (
                   <p
                     key={num}

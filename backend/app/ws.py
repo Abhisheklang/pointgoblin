@@ -55,6 +55,11 @@ def authenticate(token: str) -> dict[str, Any] | None:
 
 @router.websocket("/ws/rooms/{code}")
 async def room_socket(websocket: WebSocket, code: str, token: str = "") -> None:
+    # Accept before any close: a close sent before accept is delivered to
+    # the browser as a plain HTTP rejection (code 1006), so the specific
+    # 44xx codes below would never reach the client and it would sit in
+    # its reconnect loop instead of showing the fatal-error message.
+    await websocket.accept()
     actor = authenticate(token)
     if actor is None:
         await websocket.close(code=4401)
@@ -62,7 +67,6 @@ async def room_socket(websocket: WebSocket, code: str, token: str = "") -> None:
     if actor.get("scope") == "guest" and actor.get("room") != code.upper():
         await websocket.close(code=4403)
         return
-    await websocket.accept()
     db = SessionLocal()
     try:
         room = services.require_room(db, code)
