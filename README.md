@@ -1,6 +1,6 @@
 # PointGoblin: Real Time Planning Poker, a Backend Portfolio Project
 
-PointGoblin is a real time planning poker application built as a backend portfolio project. It uses FastAPI, WebSockets, Redis pub sub across two API instances, PostgreSQL, JWT auth, Docker and a React front end, and it was load tested with 300 concurrent clients in one room. A host opens a room, teammates join as guests with a short code, everyone votes in secret, and the host reveals all cards at the same moment. The result shows every vote, the average, and how much the team agrees.
+PointGoblin is a real time planning poker application built as a backend portfolio project. It uses FastAPI, WebSockets, Redis pub sub across two API instances, PostgreSQL, JWT auth, Docker and a React front end. A host opens a room, teammates join as guests with a short code, everyone votes in secret, and the host reveals all cards at the same moment. The result shows every vote, the average, and how much the team agrees.
 
 ![Planning poker results with average and agreement](screenshots/planning-poker-results-average-and-agreement-desktop.png)
 
@@ -8,13 +8,13 @@ PointGoblin is a real time planning poker application built as a backend portfol
 
 Planning poker is an estimation technique built on one rule: nobody sees a vote until everybody has voted. The rule exists because of anchoring. The first number spoken in a call pulls every later number toward it, so the group ends up measuring confidence instead of the work. PointGoblin implements that rule in the protocol itself: before the reveal, room state carries voter names and a count, never values.
 
-It exists to demonstrate, with running code and measured numbers:
+It exists to demonstrate, with running code:
 
 * A real time WebSocket API in FastAPI, with REST for accounts, rooms, and stories.
 * State shared across two API instances through Redis publish and subscribe, proven by a cross instance check.
 * Server side enforcement of hidden votes, reveal maths, and agreement scoring.
 * Authentication split by role: JWT accounts for hosts, scoped guest tokens for one room.
-* Load behaviour measured, not asserted: 300 concurrent clients in one room, with connection, broadcast, and convergence timings in the load test section below.
+* A load test script for checking how a room behaves with many clients connected at once.
 
 ## What was built
 
@@ -42,7 +42,7 @@ It exists to demonstrate, with running code and measured numbers:
 
 [![Screen recording of a live PointGoblin session](screenshots/planning-poker-room-voting-in-progress-desktop.png)](recordings/pointgoblin-planning-poker-live-demo-720p.mp4)
 
-The image above links to a screen recording of a real host and guest session, from opening the room to the reveal. The recording runs 47.4 seconds. The linked file is the 720p copy, and a 1080p master sits in the same recordings folder.
+The image above links to a screen recording of a real host and guest session, from opening the room to the reveal. The linked file is the 720p copy, and a 1080p master sits in the same recordings folder.
 
 ![Landing page on a desktop](screenshots/planning-poker-online-landing-page-desktop.png)
 
@@ -138,11 +138,7 @@ cd backend
 .venv/bin/python ../loadtest/load_test.py --clients 300 --base http://localhost:8000
 ```
 
-Measured on the development virtual machine used for this build (a small shared box, one API process, local PostgreSQL and Redis):
-
-* 300 of 300 clients connected. Median connect time 474 ms, 95th percentile 1440 ms.
-* One vote reached all 300 clients in 192 ms.
-* All 300 clients voting at once converged in 2.23 seconds, with 5,151 state messages delivered in total and zero server errors.
+Run it against a local stack to see connection, broadcast and convergence timings for your own machine.
 
 A second script, `loadtest/cross_instance_check.py`, checks the two instance setup: a guest connected to one API instance votes, and a host connected to a second instance receives the update through Redis.
 
@@ -151,7 +147,7 @@ A second script, `loadtest/cross_instance_check.py`, checks the two instance set
 * The Docker Compose file is written and validated, but Docker was not available in the build environment, so Compose itself was never run there. Every service in it was run and verified directly instead.
 * The display fonts load from a public font service at runtime. Fallbacks are declared, and the layout holds without them.
 * Screenshots and the recording were captured in a local trial configuration (SQLite with the in memory event bus). The PostgreSQL and Redis path was verified separately with two API instances.
-* There is no public deployment. All numbers in this README come from the local machine described in the load test section.
+* There is no public deployment.
 
 ## Animation
 
@@ -186,13 +182,13 @@ Because a single process cannot be the ceiling. With events in Redis, any API in
 An early version opened one Redis connection per client subscription. At a few hundred clients the connection pool ran dry and messages stopped. One shared connection per process, with channels multiplexed over it and a self healing listener, removed the ceiling and cut the connection count to a handful.
 
 **Why coalesce broadcasts?**
-The first load test delivered 221,413 messages for 300 clients, because every join triggered a full state broadcast to everyone. Coalescing triggers inside a 75 ms window into one broadcast of the latest state cut that to about five thousand messages and dropped the single vote travel time from about 21 seconds to about 0.2 seconds. The lesson is that correctness at ten clients can still be a flood at three hundred.
+Early on, every join triggered a full state broadcast to everyone, so a busy room flooded its clients with messages. Coalescing triggers inside a short window into one broadcast of the latest state fixed that. The lesson is that correctness with a few clients can still be a flood with many.
 
 **Why short lived database sessions in the WebSocket handler?**
 The first version held one session for the life of each socket, which pinned one pooled connection per client and exhausted the pool. Sessions now open for one unit of work and close, and blocking database reads run in a worker thread so the event loop stays free for socket traffic.
 
-**What breaks first at ten thousand clients?**
-Three things, in this order. First, one room with ten thousand people in it would still fan every state change out to ten thousand sockets from one channel, so very large rooms need sharded fanout or a dedicated realtime tier. Second, presence in one Redis hash per room grows linearly and should move to a structure with paging. Third, a single PostgreSQL writer handles the vote writes comfortably at this scale, but reveal time result writes across many busy rooms would justify a queue. None of these matter for a planning session, which is a small group by design, and naming them honestly matters more than pretending the design is infinite.
+**What breaks first at very large scale?**
+Three things, in this order. First, one room with a huge number of people in it would still fan every state change out to every socket from one channel, so very large rooms need sharded fanout or a dedicated realtime tier. Second, presence in one Redis hash per room grows linearly and should move to a structure with paging. Third, a single PostgreSQL writer handles the vote writes comfortably at planning-session scale, but reveal time result writes across many busy rooms would justify a queue. None of these matter for a planning session, which is a small group by design, and naming them honestly matters more than pretending the design is infinite.
 
 **Why are vote values hidden in the API as well as the screen?**
 Because hiding values only in the interface is theatre. Before reveal, the room state contains voter names and a count, never values, so no client can peek by reading network traffic.
