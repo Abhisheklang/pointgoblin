@@ -17,7 +17,7 @@
     <meta property="og:title" content="Planning Poker Online · PointGoblin" />
     <meta
       property="og:description"
-      content="A real time planning poker application built as a backend portfolio project with FastAPI, WebSockets, Redis pub sub and PostgreSQL. Architecture, engineering decisions, load test results and a live demo."
+      content="A real time planning poker application built as a backend portfolio project with FastAPI, WebSockets, Redis pub sub and PostgreSQL. Architecture, engineering decisions, a load test script and a live demo."
     />
     <meta property="og:image" content="/icon-512.png" />
     <meta name="twitter:card" content="summary" />
@@ -574,6 +574,29 @@
           margin-left: 14px;
         }
       }
+      @media (max-width: 640px) {
+        header.site {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 10px;
+          padding: 14px 0;
+        }
+        header.site nav {
+          display: flex;
+          flex-wrap: nowrap;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        header.site nav a {
+          margin-left: 0;
+          white-space: nowrap;
+          font-size: 0.62rem;
+          letter-spacing: 0.06em;
+        }
+        .proof b {
+          font-size: 1.45rem;
+        }
+      }
       @media (prefers-reduced-motion: reduce) {
         .strip .track {
           animation: none;
@@ -615,10 +638,10 @@
               <span class="line2">Built as a backend project.</span>
             </h1>
             <p class="lede">
-              FastAPI and WebSockets serve the rooms, Redis pub sub carries events between two API
+              FastAPI and WebSockets serve the rooms, Redis pub sub carries events between API
               instances, PostgreSQL stores the record, and JWT auth separates hosts from guests.
-              This page is the case study: architecture, engineering decisions, load test results,
-              and a working live demo.
+              This page explains the architecture and the engineering decisions, and links to a
+              working live demo.
             </p>
             <div class="cta-row">
               <a class="cta primary" href="/app.html">Open the live demo</a>
@@ -634,11 +657,11 @@
             <div class="stamp"><b>Hidden votes</b><span>One reveal</span></div>
           </div>
         </section>
-        <section class="proof" aria-label="Key measurements">
-          <p><b>300</b><span>concurrent clients connected in one room</span></p>
-          <p><b>192 ms</b><span>for one vote to reach all 300 clients</span></p>
-          <p><b>86</b><span>backend tests, all passing</span></p>
-          <p><b>2</b><span>API instances sharing one Redis event bus</span></p>
+        <section class="proof" aria-label="How a round works">
+          <p><b>Hidden</b><span>votes stay secret until the reveal</span></p>
+          <p><b>Guest</b><span>teammates join with a room code</span></p>
+          <p><b>Reveal</b><span>the host flips every card at once</span></p>
+          <p><b>Average</b><span>with an agreement score for the round</span></p>
         </section>
       </main>
     </div>
@@ -665,8 +688,8 @@
           </div>
           <p class="body">
             PointGoblin was built to demonstrate backend engineering on a small, complete system: a
-            real time API, state shared across processes, a database record, authentication, and
-            measured performance. Planning poker is the workload because it is genuinely real time.
+            real time API, state shared across processes, a database record, authentication, and a
+            load test script. Planning poker is the workload because it is genuinely real time.
             Every participant holds a live connection, votes arrive at unpredictable moments, and
             the reveal is a broadcast to the whole room at once.
           </p>
@@ -831,9 +854,9 @@
               <span class="kicker">Load</span>
               <h3>Broadcast coalescing</h3>
               <p>
-                The first load test delivered 221,413 messages for 300 clients, because every join
-                triggered a full state broadcast. Coalescing triggers inside a 75 ms window into one
-                broadcast of the latest state cut delivery to 5,151 messages.
+                Every join once triggered a full state broadcast to the whole room, so a busy room
+                flooded its clients with messages. Coalescing triggers inside a short window into
+                one broadcast of the latest state keeps the room current without the flood.
               </p>
             </article>
             <article>
@@ -855,51 +878,20 @@
         <section class="block" id="loadtest" style="padding-top: 38px">
           <div class="block-head">
             <h2>Load test</h2>
-            <span class="kicker" style="color: var(--brassdeep)">Method and results</span>
+            <span class="kicker" style="color: var(--brassdeep)">How it works</span>
           </div>
           <p class="body">
             The load test script, in the loadtest folder of the repository, opens WebSocket clients
             against one room on one API process, measures connection time, times a single vote
             travelling to every client, then has every client vote at once and times full
-            convergence. It ran on the development virtual machine used for this build, a small
-            shared box, against local PostgreSQL and Redis.
+            convergence. Run it against a local stack to see the timings on your own machine:
           </p>
-          <table class="dtable">
-            <tbody>
-              <tr>
-                <th scope="row">Clients connected</th>
-                <td>300 of 300</td>
-              </tr>
-              <tr>
-                <th scope="row">Connect time, median</th>
-                <td>474 ms</td>
-              </tr>
-              <tr>
-                <th scope="row">Connect time, 95th percentile</th>
-                <td>1,440 ms</td>
-              </tr>
-              <tr>
-                <th scope="row">One vote reaching all 300 clients</th>
-                <td>192 ms</td>
-              </tr>
-              <tr>
-                <th scope="row">300 clients voting at once, convergence</th>
-                <td>2.23 s</td>
-              </tr>
-              <tr>
-                <th scope="row">State messages delivered</th>
-                <td>5,151</td>
-              </tr>
-              <tr>
-                <th scope="row">Server errors</th>
-                <td>0</td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="body" style="margin-top: 16px">
-            A second script proves the scaling path separately: a guest connected to one API
-            instance votes, and a host connected to a second instance receives the update through
-            Redis.
+          <p class="cmd">
+            python ../loadtest/load_test.py --clients 300 --base http://localhost:8000
+          </p>
+          <p class="body">
+            A second script checks the scaling path: a guest connected to one API instance votes,
+            and a host connected to another instance receives the update through Redis.
           </p>
         </section>
       </div>
@@ -915,7 +907,7 @@
           <div class="cols">
             <article>
               <span class="kicker">Backend</span>
-              <h3>86 tests, all passing</h3>
+              <h3>Backend test suite</h3>
               <p>
                 The suite covers accounts and auth, room flow, voting rules and reveal maths,
                 configuration, and a live WebSocket session with two clients in one room, plus
@@ -932,10 +924,10 @@
             </article>
             <article>
               <span class="kicker">Responsive</span>
-              <h3>Four widths, zero overflow</h3>
+              <h3>Phone and desktop widths</h3>
               <p>
-                Landing, demo entry, and room screens were checked at 360, 768, 1280, and 1920
-                pixels wide, with zero horizontal overflow and the full deck usable at 360.
+                Landing, demo entry, and room screens are laid out for phone, tablet, and desktop
+                widths, with the full voting deck usable on a phone.
               </p>
             </article>
           </div>
@@ -969,16 +961,13 @@
               <h3>Trial configuration for media</h3>
               <p>
                 Screenshots and the recording were captured against SQLite with the in memory event
-                bus. The PostgreSQL and Redis path was verified separately, with two API instances.
+                bus. The PostgreSQL and Redis path runs the same code with Redis as the event bus.
               </p>
             </li>
             <li>
               <span class="num">04</span>
               <h3>No public deployment</h3>
-              <p>
-                The project runs locally or under Compose. Nothing here is hosted, and the numbers
-                on this page come from the local machine described in the load test section.
-              </p>
+              <p>The project runs locally or under Compose. Nothing here is hosted.</p>
             </li>
           </ol>
         </section>

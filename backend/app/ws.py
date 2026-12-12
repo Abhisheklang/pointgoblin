@@ -23,6 +23,11 @@ router = APIRouter(tags=["websocket"])
 BROADCAST_COALESCE_SECONDS = 0.075
 _pending_broadcasts: dict[str, asyncio.Task[None]] = {}
 _dirty_broadcasts: set[str] = set()
+# Live connections per (room, participant) on this process. The same
+# participant can hold two sockets at once (a second tab, or a reconnect
+# overlapping the old socket), and closing one must not remove the
+# presence entry the other still owns.
+_presence_refs: dict[tuple[str, str], int] = {}
 
 
 class MessageRateLimiter:
@@ -107,6 +112,8 @@ async def room_socket(websocket: WebSocket, code: str, token: str = "") -> None:
         # set_presence cannot leak a ghost participant (K2).
         await bus.set_presence(room_code, key, str(actor["name"]), is_host)
         presence_set = True
+        ref = (room_code, key)
+        _presence_refs[ref] = _presence_refs.get(ref, 0) + 1
         await websocket.send_json(
             {
                 "type": "you",
@@ -222,7 +229,13 @@ async def room_socket(websocket: WebSocket, code: str, token: str = "") -> None:
         if subscription is not None:
             await bus.unsubscribe(subscription)
         if presence_set:
-            await bus.remove_presence(room_code, key)
+            ref = (room_code, key)
+            remaining = _presence_refs.get(ref, 1) - 1
+            if remaining > 0:
+                _presence_refs[ref] = remaining
+            else:
+                _presence_refs.pop(ref, None)
+                await bus.remove_presence(room_code, key)
             await broadcast_fresh_state(room_code)
 
 

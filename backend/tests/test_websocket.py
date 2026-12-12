@@ -144,3 +144,25 @@ def test_guest_socket_cannot_reveal(client, host_and_room):
         state = client.get(f"/api/rooms/{code}", headers=auth_headers(guest["access_token"])).json()
         assert state["round"]["vote_count"] == 1
         assert state["round"]["revealed"] is False
+
+
+def test_closing_a_duplicate_socket_keeps_presence(client, host_and_room):
+    """One participant, two sockets: closing one keeps them at the table."""
+    host, room = host_and_room
+    code = room["room"]["code"]
+    headers = auth_headers(host["access_token"])
+    client.post(f"/api/rooms/{code}/stories", json={"title": "Dup"}, headers=headers)
+    guest = client.post("/api/rooms/join", json={"code": code, "name": "Dee Duplicate"}).json()
+    guest_url = f"/ws/rooms/{code}?token={guest['access_token']}"
+    with client.websocket_connect(f"/ws/rooms/{code}?token={host['access_token']}") as host_socket:
+        with client.websocket_connect(guest_url):
+            with client.websocket_connect(guest_url):
+                pass
+            # The duplicate closed; the guest is still connected above.
+            host_socket.send_text(json.dumps({"action": "vote", "value": "3"}))
+            while True:
+                state = json.loads(host_socket.receive_text())
+                if state.get("round") and state["round"]["vote_count"] == 1:
+                    break
+            names = [p["name"] for p in state["participants"]]
+            assert "Dee Duplicate" in names

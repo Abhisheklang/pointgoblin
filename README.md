@@ -42,7 +42,7 @@ It exists to demonstrate, with running code:
 
 [![Screen recording of a live PointGoblin session](screenshots/planning-poker-room-voting-in-progress-desktop.png)](recordings/pointgoblin-planning-poker-live-demo-720p.mp4)
 
-The image above links to a screen recording of a real host and guest session, from opening the room to the reveal. The linked file is the 720p copy, and a 1080p master sits in the same recordings folder.
+The image above links to a screen recording of a real host and guest session, from opening the room to the reveal.
 
 ![Landing page on a desktop](screenshots/planning-poker-online-landing-page-desktop.png)
 
