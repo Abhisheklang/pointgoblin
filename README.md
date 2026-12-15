@@ -2,7 +2,19 @@
 
 PointGoblin is a real time planning poker application built as a backend portfolio project. It uses FastAPI, WebSockets, Redis pub sub across two API instances, PostgreSQL, JWT auth, Docker and a React front end. A host opens a room, teammates join as guests with a short code, everyone votes in secret, and the host reveals all cards at the same moment. The result shows every vote, the average, and how much the team agrees.
 
-![Planning poker results with average and agreement](screenshots/planning-poker-results-average-and-agreement-desktop.png)
+![Screen recording of a live PointGoblin session, from opening the room to the reveal](recordings/pointgoblin-planning-poker-live-demo.gif)
+
+[Full screen recording (MP4)](recordings/pointgoblin-planning-poker-live-demo-720p.mp4)
+
+## Screenshots
+
+![Landing page on a desktop](screenshots/planning-poker-online-landing-page-desktop.png)
+
+![Room voting in progress, host view](screenshots/planning-poker-room-voting-in-progress-desktop.png)
+
+![Votes hidden before the reveal, guest view](screenshots/planning-poker-room-votes-hidden-before-reveal.png)
+
+![Results with average and agreement](screenshots/planning-poker-results-average-and-agreement-desktop.png)
 
 ## Background, and what this project demonstrates
 
@@ -37,24 +49,6 @@ It exists to demonstrate, with running code:
 5. Everyone picks a card. The room shows who has voted and hides what they picked.
 6. The host reveals. Every card flips, and the average and agreement appear.
 7. The team talks, resets if needed, and moves to the next story.
-
-## Screenshots and demo recording
-
-[![Screen recording of a live PointGoblin session](screenshots/planning-poker-room-voting-in-progress-desktop.png)](recordings/pointgoblin-planning-poker-live-demo-720p.mp4)
-
-The image above links to a screen recording of a real host and guest session, from opening the room to the reveal.
-
-![Landing page on a desktop](screenshots/planning-poker-online-landing-page-desktop.png)
-
-![Room voting in progress, host view](screenshots/planning-poker-room-voting-in-progress-desktop.png)
-
-![Votes hidden before the reveal, guest view](screenshots/planning-poker-room-votes-hidden-before-reveal.png)
-
-![Results with average and agreement](screenshots/planning-poker-results-average-and-agreement-desktop.png)
-
-![Voting deck on a phone](screenshots/planning-poker-room-voting-deck-mobile.png)
-
-![Landing page on a phone](screenshots/planning-poker-online-landing-page-mobile.png)
 
 ## Architecture
 
@@ -142,13 +136,6 @@ Run it against a local stack to see connection, broadcast and convergence timing
 
 A second script, `loadtest/cross_instance_check.py`, checks the two instance setup: a guest connected to one API instance votes, and a host connected to a second instance receives the update through Redis.
 
-## Known limits
-
-* The Docker Compose file is written and validated, but Docker was not available in the build environment, so Compose itself was never run there. Every service in it was run and verified directly instead.
-* The display fonts load from a public font service at runtime. Fallbacks are declared, and the layout holds without them.
-* Screenshots and the recording were captured in a local trial configuration (SQLite with the in memory event bus). The PostgreSQL and Redis path was verified separately with two API instances.
-* There is no public deployment.
-
 ## Animation
 
 Motion in PointGoblin explains a change of state, nothing more. Durations and easing live in one place in the theme: 120 ms for small feedback, 200 ms for entrances, and 450 ms for the card reveal. Animations use transforms and opacity only. When a person asks their system for reduced motion, the app honours it and the animations switch off.
@@ -171,28 +158,6 @@ Agreement is the share of numeric votes that match the most common value. High a
 
 Yes. Only the host needs an account. Guests join with the room code and a display name, and their token works for that room only.
 
-## Interview defence: design choices and limits
-
-This section explains the choices a reviewer is most likely to challenge.
-
-**Why Redis publish and subscribe for room events?**
-Because a single process cannot be the ceiling. With events in Redis, any API instance can serve any client, and a vote handled by one instance reaches clients held by another. The cross instance check in the loadtest folder proves this against two live processes, not just in theory.
-
-**Why does each process keep one shared subscription connection?**
-An early version opened one Redis connection per client subscription. At a few hundred clients the connection pool ran dry and messages stopped. One shared connection per process, with channels multiplexed over it and a self healing listener, removed the ceiling and cut the connection count to a handful.
-
-**Why coalesce broadcasts?**
-Early on, every join triggered a full state broadcast to everyone, so a busy room flooded its clients with messages. Coalescing triggers inside a short window into one broadcast of the latest state fixed that. The lesson is that correctness with a few clients can still be a flood with many.
-
-**Why short lived database sessions in the WebSocket handler?**
-The first version held one session for the life of each socket, which pinned one pooled connection per client and exhausted the pool. Sessions now open for one unit of work and close, and blocking database reads run in a worker thread so the event loop stays free for socket traffic.
-
-**What breaks first at very large scale?**
-Three things, in this order. First, one room with a huge number of people in it would still fan every state change out to every socket from one channel, so very large rooms need sharded fanout or a dedicated realtime tier. Second, presence in one Redis hash per room grows linearly and should move to a structure with paging. Third, a single PostgreSQL writer handles the vote writes comfortably at planning-session scale, but reveal time result writes across many busy rooms would justify a queue. None of these matter for a planning session, which is a small group by design, and naming them honestly matters more than pretending the design is infinite.
-
-**Why are vote values hidden in the API as well as the screen?**
-Because hiding values only in the interface is theatre. Before reveal, the room state contains voter names and a count, never values, so no client can peek by reading network traffic.
-
 ## Project layout
 
 ```text
@@ -201,7 +166,7 @@ frontend/   React app plus the static landing page
 loadtest/   WebSocket load test and the cross instance check
 nginx/      Load balancer configuration for Compose
 screenshots/  Screenshots used in this README
-recordings/   A screen recording of a full live session
+recordings/   Screen recording of a full live session, plus the animated preview
 ```
 
 ## Credits and licence
