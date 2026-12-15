@@ -98,7 +98,7 @@ export function StoryQueue({
             <button
               type="button"
               onClick={() => onActivate(story.id)}
-              className="pg-btn pg-print-sm shrink-0 bg-paper px-2.5 py-1.5 text-small font-semibold text-ink hover:bg-parchment"
+              className="pg-btn pg-print-sm min-h-11 shrink-0 bg-paper px-3 py-1.5 text-small font-semibold text-ink hover:bg-parchment"
             >
               {story.status === "done" ? "Run again" : "Start"}
             </button>

@@ -105,13 +105,13 @@ export default function Home({ onSession }: HomeProps) {
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 sm:px-6">
-      <header className="flex items-center justify-between border-b-2 border-ink py-4">
+      <header className="flex items-center justify-between gap-3 border-b-2 border-ink py-4">
         <Logo />
         {showAbout ? (
           <button
             type="button"
             onClick={() => setShowAbout(false)}
-            className="pg-kicker text-[0.65rem] text-inksoft transition-colors hover:text-evergreen"
+            className="pg-kicker min-h-11 min-w-0 px-1 text-right text-[0.65rem] text-inksoft transition-colors hover:text-evergreen"
           >
             Back to start
           </button>
@@ -119,7 +119,7 @@ export default function Home({ onSession }: HomeProps) {
           <button
             type="button"
             onClick={() => setShowAbout(true)}
-            className="pg-kicker text-[0.65rem] text-inksoft transition-colors hover:text-evergreen"
+            className="pg-kicker min-h-11 min-w-0 px-1 text-right text-[0.65rem] text-inksoft transition-colors hover:text-evergreen"
           >
             About planning poker
           </button>
@@ -283,7 +283,7 @@ export default function Home({ onSession }: HomeProps) {
                       setHasAccount(!hasAccount);
                       setError("");
                     }}
-                    className="text-small font-semibold text-inksoft underline underline-offset-4 hover:text-evergreen"
+                    className="min-h-11 px-2 py-2.5 text-small font-semibold text-inksoft underline underline-offset-4 hover:text-evergreen"
                   >
                     {hasAccount
                       ? "New here? Create a host account instead."

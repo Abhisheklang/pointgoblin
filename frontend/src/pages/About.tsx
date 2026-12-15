@@ -74,7 +74,9 @@ export default function About({ onBack }: AboutProps) {
           {DECK.map((value) => (
             <span
               key={value}
-              className="flex h-14 w-11 items-center justify-center border-[1.5px] border-ink bg-card font-display text-heading font-black text-ink"
+              className={`flex h-14 w-11 items-center justify-center border-[1.5px] border-ink bg-card px-0.5 font-display font-black text-ink ${
+                value === "pass" ? "text-[0.85rem]" : "text-heading"
+              }`}
             >
               {cardLabel(value)}
             </span>

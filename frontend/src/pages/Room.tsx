@@ -185,7 +185,7 @@ export default function Room({ session, onLeave }: RoomProps) {
           <button
             type="button"
             onClick={onLeave}
-            className="pg-btn pg-print-sm bg-paper px-3 py-2 text-small font-semibold text-ink hover:bg-parchment"
+            className="pg-btn pg-print-sm min-h-11 bg-paper px-3 py-2 text-small font-semibold text-ink hover:bg-parchment"
           >
             Leave room
           </button>
@@ -276,11 +276,11 @@ export default function Room({ session, onLeave }: RoomProps) {
                       value={storyTitle}
                       onChange={(event) => setStoryTitle(event.target.value)}
                       placeholder="Add a story"
-                      className="pg-input min-w-0 flex-1 border-[1.5px] border-ink bg-paper px-3 py-2 text-body placeholder:text-inksoft"
+                      className="pg-input min-h-11 min-w-0 flex-1 border-[1.5px] border-ink bg-paper px-3 py-2 text-body placeholder:text-inksoft"
                     />
                     <button
                       type="submit"
-                      className="pg-btn pg-print-sm shrink-0 bg-evergreen px-3.5 py-2 font-semibold text-paper hover:bg-felt"
+                      className="pg-btn pg-print-sm min-h-11 shrink-0 bg-evergreen px-3.5 py-2 font-semibold text-paper hover:bg-felt"
                     >
                       Add
                     </button>
@@ -362,7 +362,9 @@ export default function Room({ session, onLeave }: RoomProps) {
                             onClick={() => handleVote(value)}
                             aria-pressed={selected}
                             style={{ "--tilt": `${tilt}deg` } as React.CSSProperties}
-                            className={`pg-deck-card flex aspect-[3/4] min-h-14 items-center justify-center overflow-hidden rounded-lg border-2 font-display text-[1.3rem] font-black sm:text-title lg:text-display ${
+                            className={`pg-deck-card flex aspect-[3/4] min-h-14 items-center justify-center overflow-hidden rounded-lg border-2 px-0.5 font-display font-black sm:text-title lg:text-display ${
+                              value === "pass" ? "text-[0.9rem]" : "text-[1.3rem]"
+                            } ${
                               selected
                                 ? "border-brass bg-brass text-ink"
                                 : "border-ink bg-card text-ink hover:bg-parchment"
@@ -415,7 +417,7 @@ export default function Room({ session, onLeave }: RoomProps) {
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-5 text-small text-inksoft">
         <span>PointGoblin. A backend portfolio project.</span>
         <a
-          className="inline-flex text-ink hover:text-evergreen"
+          className="inline-flex p-3 -m-3 text-ink hover:text-evergreen"
           href="https://github.com/Abhisheklang"
           target="_blank"
           rel="noreferrer"
