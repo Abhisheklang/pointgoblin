@@ -4,7 +4,6 @@ PointGoblin is a real time planning poker application built as a backend portfol
 
 ![Screen recording of a live PointGoblin session, from opening the room to the reveal](recordings/pointgoblin-planning-poker-live-demo.gif)
 
-[Full screen recording (MP4)](recordings/pointgoblin-planning-poker-live-demo-720p.mp4)
 
 ## Screenshots
 
