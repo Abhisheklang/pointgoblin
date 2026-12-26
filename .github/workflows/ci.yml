@@ -102,7 +102,15 @@ jobs:
       - name: Validate the Compose file
         run: docker compose config --quiet
       - name: Build and start the stack
-        run: docker compose up --build --detach --wait
+        run: |
+          if ! docker compose up --build --detach --wait; then
+            docker compose ps
+            LOGS=$(docker compose logs --tail 60 2>&1 | tail -c 6000)
+            echo "$LOGS"
+            ESC=$(printf '%s' "$LOGS" | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Compose stack failed::$ESC"
+            exit 1
+          fi
       - name: Smoke check through nginx
         run: |
           curl --fail --silent http://localhost:8080/health
