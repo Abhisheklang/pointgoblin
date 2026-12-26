@@ -127,6 +127,20 @@ async def main() -> None:
             )
             guest_tokens.append(joined["access_token"])
 
+        # Sockets take a short lived single use ticket, never the bearer
+        # token in the URL.
+        guest_tickets: list[str] = []
+        for index, token in enumerate(guest_tokens):
+            ticket = check(
+                await client.post(
+                    f"{args.base}/api/auth/ws-ticket",
+                    json={"room_code": code},
+                    headers={"Authorization": f"Bearer {token}"},
+                ),
+                f"ws ticket guest {index}",
+            )
+            guest_tickets.append(ticket["ticket"])
+
     sockets: list[websockets.WebSocketClientProtocol] = []
     connect_ms: list[float] = []
     messages_received = 0
@@ -136,7 +150,7 @@ async def main() -> None:
     async def connect_one(index: int, token: str) -> None:
         started = time.perf_counter()
         socket = await websockets.connect(
-            f"{ws_base}/ws/rooms/{code}?token={token}", max_size=2**24
+            f"{ws_base}/ws/rooms/{code}?ticket={token}", max_size=2**24
         )
         connect_ms.append((time.perf_counter() - started) * 1000)
         sockets.append(socket)
@@ -159,7 +173,7 @@ async def main() -> None:
 
     connect_started = time.perf_counter()
     results = await asyncio.gather(
-        *(connect_one(i, token) for i, token in enumerate(guest_tokens)),
+        *(connect_one(i, ticket) for i, ticket in enumerate(guest_tickets)),
         return_exceptions=True,
     )
     connect_wall = time.perf_counter() - connect_started

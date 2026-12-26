@@ -97,12 +97,26 @@ async def main() -> int:
         )
         guest_token = guest["access_token"]
 
+        async def ticket(base: str, token: str) -> str:
+            body = check(
+                await client.post(
+                    f"{base}/api/auth/ws-ticket",
+                    json={"room_code": code},
+                    headers={"Authorization": f"Bearer {token}"},
+                ),
+                "ws ticket",
+            )
+            return body["ticket"]
+
+        host_ticket = await ticket(args.api_one, host_token)
+        guest_ticket = await ticket(args.api_two, guest_token)
+
     async with (
         websockets.connect(
-            f"{ws_url(args.api_one)}/ws/rooms/{code}?token={host_token}"
+            f"{ws_url(args.api_one)}/ws/rooms/{code}?ticket={host_ticket}"
         ) as host_socket,
         websockets.connect(
-            f"{ws_url(args.api_two)}/ws/rooms/{code}?token={guest_token}"
+            f"{ws_url(args.api_two)}/ws/rooms/{code}?ticket={guest_ticket}"
         ) as guest_socket,
     ):
         await guest_socket.send(json.dumps({"action": "vote", "value": "8"}))
