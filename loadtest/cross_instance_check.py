@@ -31,9 +31,7 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 def check(response: httpx.Response, step: str) -> dict:
     """Return the JSON body, or stop with the status and body shown."""
     if response.status_code >= 400:
-        raise SystemExit(
-            f"{step} failed with HTTP {response.status_code}: {response.text[:500]}"
-        )
+        raise SystemExit(f"{step} failed with HTTP {response.status_code}: {response.text[:500]}")
     return response.json()
 
 
@@ -55,8 +53,7 @@ async def main() -> int:
         host = urlparse(base).hostname or ""
         if host not in LOCAL_HOSTS and not args.allow_remote:
             parser.error(
-                f"host {host!r} is not localhost; pass --allow-remote "
-                "only for a stack you own"
+                f"host {host!r} is not localhost; pass --allow-remote " "only for a stack you own"
             )
     if args.api_one == args.api_two:
         parser.error("--api-one and --api-two must be different instances")

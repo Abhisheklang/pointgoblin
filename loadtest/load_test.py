@@ -59,8 +59,7 @@ def check(response: httpx.Response, step: str) -> dict:
                 "RATE_LIMIT_ENABLED=false (local test stacks only)."
             )
         raise SystemExit(
-            f"{step} failed with HTTP {response.status_code}: "
-            f"{response.text[:500]}{hint}"
+            f"{step} failed with HTTP {response.status_code}: " f"{response.text[:500]}{hint}"
         )
     return response.json()
 
@@ -171,8 +170,7 @@ async def main() -> None:
         raise SystemExit(f"no client could connect: {first!r}")
     if failures:
         print(
-            f"warning: {len(failures)} of {total} connects failed, "
-            f"continuing with {connected}",
+            f"warning: {len(failures)} of {total} connects failed, " f"continuing with {connected}",
             file=sys.stderr,
         )
 
@@ -190,11 +188,7 @@ async def main() -> None:
     single_started = time.perf_counter()
     await sockets[0].send(json.dumps({"action": "vote", "value": "5"}))
     single_done = await wait_for_count(1, 60)
-    single_ms = (
-        None
-        if single_done is None
-        else round((single_done - single_started) * 1000, 1)
-    )
+    single_ms = None if single_done is None else round((single_done - single_started) * 1000, 1)
 
     phase_started = time.perf_counter()
     messages_before = messages_received
@@ -221,9 +215,7 @@ async def main() -> None:
         "all_votes_converged": full_done is not None,
         "convergence_seconds": round(phase_seconds, 2),
         "messages_in_convergence_phase": phase_messages,
-        "messages_per_second": round(phase_messages / phase_seconds, 1)
-        if phase_seconds
-        else None,
+        "messages_per_second": round(phase_messages / phase_seconds, 1) if phase_seconds else None,
         "total_messages_received": messages_received,
     }
     print(json.dumps(report, indent=2))
