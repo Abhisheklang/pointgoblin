@@ -1,50 +1,54 @@
 @import "tailwindcss";
 
+/*
+  Option C room screen. Reference pattern from real planning poker
+  tools: near-white surface, one green accent, black primary actions,
+  story bar on top, player cards in the middle, deck row at the
+  bottom, invite rail on the left. Fluid at any size: type and
+  spacing clamp with the viewport, grids auto-fit, nothing fixed
+  width except touch targets.
+*/
 @theme {
-  --color-paper: #f7f2e2;
-  --color-parchment: #efe6cc;
-  --color-card: #fffdf4;
-  --color-ink: #152a1e;
-  /* Darkened for AA contrast on paper and card at small sizes (B16). */
-  --color-inksoft: #47543f;
-  --color-evergreen: #17573a;
-  --color-felt: #0d3524;
-  --color-brass: #dcb254;
-  --color-brassdeep: #74520f;
-  --color-clay: #93381c;
-  --color-line: #d9cfb2;
+  --color-paper: #f3f4f1;
+  --color-parchment: #e9f2ec;
+  --color-card: #ffffff;
+  --color-ink: #14181a;
+  --color-inksoft: #57625c;
+  --color-evergreen: #0d7a4c;
+  --color-felt: #0a3d29;
+  --color-brass: #cdeeda;
+  --color-brassdeep: #0d6b43;
+  --color-clay: #b3261e;
+  --color-line: #e2e5e0;
 
-  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-display: "Inter Tight", "Segoe UI", system-ui, sans-serif;
   --font-sans: "Inter Tight", "Segoe UI", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
 
-  /* Fluid type: scales with the viewport between phone and ultrawide. */
-  --text-display: clamp(2.5rem, 1.8rem + 3.5vw, 4.25rem);
-  --text-title: clamp(1.55rem, 1.25rem + 1.6vw, 2.25rem);
-  --text-heading: clamp(1.12rem, 1.02rem + 0.5vw, 1.375rem);
+  --text-display: clamp(2.4rem, 1.8rem + 3vw, 3.9rem);
+  --text-title: clamp(1.45rem, 1.2rem + 1.2vw, 2rem);
+  --text-heading: clamp(1.05rem, 1rem + 0.35vw, 1.25rem);
   --text-body: 1rem;
   --text-small: 0.875rem;
 
   --duration-fast: 120ms;
-  --duration-base: 200ms;
+  --duration-base: 220ms;
   --duration-reveal: 450ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
   background: var(--color-paper);
-  /* Fluid layout guard: nothing may push the page sideways at any width. */
   overflow-x: clip;
 }
 
 body {
   font-family: var(--font-sans);
   color: var(--color-ink);
-  background-color: var(--color-paper);
-  background-image: radial-gradient(rgba(21, 42, 30, 0.055) 1px, transparent 1.4px);
-  background-size: 22px 22px;
+  background: var(--color-paper);
   overflow-x: clip;
   overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
 }
 
 img,
@@ -57,7 +61,6 @@ svg {
   color: var(--color-ink);
 }
 
-/* Skip link: hidden until keyboard focus (B17). */
 .pg-skip {
   position: absolute;
   left: 1rem;
@@ -67,46 +70,50 @@ svg {
   display: inline-flex;
   align-items: center;
   padding: 0.5rem 1rem;
+  border-radius: 999px;
   background: var(--color-ink);
-  color: var(--color-paper);
+  color: #fff;
   font-weight: 600;
 }
 .pg-skip:focus-visible {
   top: 1rem;
 }
 
-/* Print furniture: hard offset shadows and ink rules, like a card on paper. */
+/* Soft panel: white card, hairline border, gentle shadow. */
 .pg-print {
-  border: 1.5px solid var(--color-ink);
-  box-shadow: 6px 6px 0 rgba(21, 42, 30, 0.9);
+  border: 1px solid var(--color-line);
+  border-radius: clamp(1rem, 3vw, 1.5rem);
+  box-shadow:
+    0 1px 2px rgba(20, 24, 26, 0.05),
+    0 12px 32px -16px rgba(20, 24, 26, 0.18);
 }
 
 .pg-print-sm {
-  border: 1.5px solid var(--color-ink);
-  box-shadow: 3px 3px 0 rgba(21, 42, 30, 0.9);
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
 }
 
 .pg-kicker {
-  font-family: var(--font-mono);
-  /* Never below 0.7rem, so small uppercase text stays readable (B16). */
   font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
-/* Card backs: a diamond lattice printed on deep felt green. */
+/* Face-down player card: pale diagonal hatch, like the reference. */
 .pg-cardback {
-  background-color: var(--color-felt);
-  background-image:
-    repeating-linear-gradient(45deg, rgba(247, 242, 226, 0.09) 0 2px, transparent 2px 14px),
-    repeating-linear-gradient(-45deg, rgba(247, 242, 226, 0.09) 0 2px, transparent 2px 14px);
+  background-color: #f7f8f7;
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(20, 24, 26, 0.055) 0 2px,
+    transparent 2px 9px
+  );
 }
 
 @keyframes pg-fade-up {
   from {
     opacity: 0;
-    transform: translateY(12px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -117,7 +124,7 @@ svg {
 @keyframes pg-pop-in {
   from {
     opacity: 0;
-    transform: scale(0.94);
+    transform: scale(0.96);
   }
   to {
     opacity: 1;
@@ -139,10 +146,10 @@ svg {
 @keyframes pg-pulse-soft {
   0%,
   100% {
-    opacity: 0.45;
+    opacity: 0.5;
   }
   50% {
-    opacity: 0.9;
+    opacity: 0.95;
   }
 }
 
@@ -152,21 +159,6 @@ svg {
   }
   to {
     transform: translateX(-50%);
-  }
-}
-
-@keyframes pg-stamp-in {
-  0% {
-    opacity: 0;
-    transform: rotate(-14deg) scale(1.6);
-  }
-  60% {
-    opacity: 1;
-    transform: rotate(-8deg) scale(0.94);
-  }
-  100% {
-    opacity: 1;
-    transform: rotate(-8deg) scale(1);
   }
 }
 
@@ -201,29 +193,25 @@ svg {
   animation: pg-strip 30s linear infinite;
 }
 
-.pg-stamp {
-  animation: pg-stamp-in var(--duration-reveal) var(--ease-out) both;
-}
-
-/* Deck cards tilt like a held hand of cards and straighten on hover. */
+/* Deck cards: one row, lift on hover, black when picked. */
 .pg-deck-card {
-  transform: rotate(var(--tilt, 0deg));
   transition:
     transform var(--duration-fast) var(--ease-out),
     background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
     opacity var(--duration-fast) var(--ease-out);
 }
 
 .pg-deck-card:hover:not(:disabled) {
-  transform: rotate(0deg) translateY(-7px);
+  transform: translateY(-5px);
+  border-color: var(--color-ink);
 }
 
 .pg-deck-card:active:not(:disabled) {
-  transform: rotate(0deg) translateY(-2px) scale(0.98);
+  transform: translateY(-1px) scale(0.98);
 }
 
 .pg-btn {
-  /* Every button is a comfortable touch target at any width (B21). */
   min-height: 44px;
   transition:
     transform var(--duration-fast) var(--ease-out),
@@ -232,21 +220,22 @@ svg {
 }
 
 .pg-btn:hover:not(:disabled) {
-  transform: translate(-1px, -1px);
+  transform: translateY(-1px);
 }
 
 .pg-btn:active:not(:disabled) {
-  transform: translate(1px, 1px);
+  transform: translateY(0) scale(0.99);
 }
 
 .pg-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
 .pg-input {
   min-height: 44px;
-  transition: background-color var(--duration-fast) var(--ease-out);
+  border-radius: 0.75rem;
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 
 .pg-input:focus {
@@ -258,8 +247,6 @@ svg {
   border-color: var(--color-clay);
 }
 
-/* Visible keyboard focus with AA-grade contrast on light surfaces,
-   and a light ring on the dark felt panel (B16, B17). */
 button:focus-visible,
 a:focus-visible,
 input:focus-visible {
@@ -278,7 +265,6 @@ input:focus-visible {
   .pg-pop,
   .pg-flip,
   .pg-skeleton,
-  .pg-stamp,
   .pg-strip-track {
     animation: none;
   }
@@ -292,10 +278,6 @@ input:focus-visible {
   .pg-deck-card:active:not(:disabled),
   .pg-btn:hover:not(:disabled),
   .pg-btn:active:not(:disabled) {
-    transform: none;
-  }
-
-  .pg-deck-card {
     transform: none;
   }
 }

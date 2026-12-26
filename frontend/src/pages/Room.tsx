@@ -3,9 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiProblem, getWsTicket, socketUrl } from "../api";
 import GithubIcon from "../components/GithubIcon";
 import Logo from "../components/Logo";
-import { PresenceList, ResultsPanel, RoomSkeleton, StoryQueue } from "../components/RoomParts";
+import { PlayerCards, ResultsPanel, RoomSkeleton, StoryQueue } from "../components/RoomParts";
 import { cardLabel } from "../deck";
-import { disambiguatedNames, initialOf } from "../display";
+import { disambiguatedNames } from "../display";
 import { parseSocketMessage } from "../socketMessage";
 import type { RoomState, Session } from "../types";
 
@@ -619,67 +619,65 @@ export default function Room({ session, onLeave }: RoomProps) {
   const activeStory = state?.stories.find(
     (story) => story.status === "active" || story.status === "revealed",
   );
-  const seatLabels = state ? disambiguatedNames(state.participants) : new Map<string, string>();
   const voteCount = state?.round ? Math.min(state.round.vote_count, state.participants.length) : 0;
   const displayedVote = pendingVote ?? myVote;
+  const waitingNames = state
+    ? state.participants
+        .filter((person) => !(state.round?.voted ?? []).includes(person.id))
+        .map((person) => disambiguatedNames(state.participants).get(person.id) ?? person.name)
+    : [];
+  const progress =
+    state && state.participants.length > 0 ? (voteCount / state.participants.length) * 100 : 0;
 
   const noticeStyles: Record<NoticeKind, string> = {
-    info: "border-ink bg-parchment text-ink",
-    success: "border-evergreen bg-card text-evergreen",
-    error: "border-clay bg-card text-clay",
+    info: "border-line bg-card text-ink",
+    success: "border-evergreen/40 bg-parchment text-brassdeep",
+    error: "border-clay/40 bg-card text-clay",
   };
 
+  const connectionPill = (
+    <span
+      className="flex min-h-11 items-center gap-2 px-1 py-1.5"
+      role="status"
+      aria-label={`Connection status: ${connectionStatus}`}
+    >
+      <span
+        className={`h-2 w-2 shrink-0 rounded-full ${live ? "bg-evergreen" : "bg-clay"}`}
+        aria-hidden="true"
+      />
+      <span className="text-small font-semibold text-inksoft">
+        {connectionStatus === "live" && "Live"}
+        {connectionStatus === "connecting" && "Connecting"}
+        {connectionStatus === "reconnecting" && "Reconnecting"}
+        {connectionStatus === "failed" && "Connection failed"}
+      </span>
+    </span>
+  );
+
+  const leaveButton = (
+    <button
+      type="button"
+      onClick={() => setConfirmLeave(true)}
+      className="pg-btn min-h-11 rounded-full border border-line bg-card px-4 py-2 text-small font-semibold text-ink hover:border-ink"
+    >
+      Leave room
+    </button>
+  );
+
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[min(110rem,100%)] flex-col px-[clamp(1rem,4vw,3rem)]">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[min(96rem,100%)] flex-col px-[clamp(0.75rem,3vw,2.5rem)] py-[clamp(0.75rem,3vw,2rem)]">
       <a href="#main" className="pg-skip">
         Skip to main content
       </a>
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink py-3">
-        <Logo />
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span
-            className="flex min-h-11 items-center gap-2 border-[1.5px] border-ink bg-card px-2.5 py-1.5"
-            role="status"
-            aria-label={`Connection status: ${connectionStatus}`}
-          >
-            <span
-              className={`h-2 w-2 shrink-0 rounded-full ${live ? "bg-evergreen" : "bg-clay"}`}
-              aria-hidden="true"
-            />
-            <span className="pg-kicker">
-              {connectionStatus === "live" && "Live"}
-              {connectionStatus === "connecting" && "Connecting"}
-              {connectionStatus === "reconnecting" && "Reconnecting"}
-              {connectionStatus === "failed" && "Connection failed"}
-            </span>
-          </span>
-          {connectionStatus === "failed" && (
-            <button
-              type="button"
-              onClick={() => setRetryNonce((value) => value + 1)}
-              className="pg-btn pg-print-sm min-h-11 bg-evergreen px-3 py-2 text-small font-semibold text-paper hover:bg-felt"
-            >
-              Retry connection
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setConfirmLeave(true)}
-            className="pg-btn pg-print-sm min-h-11 bg-paper px-3 py-2 text-small font-semibold text-ink hover:bg-parchment"
-          >
-            Leave room
-          </button>
-        </div>
-      </header>
 
       {confirmLeave && (
         <section
           role="alertdialog"
           aria-labelledby="leave-title"
           aria-describedby="leave-text"
-          className="pg-print mt-4 bg-card p-[clamp(1rem,4vw,1.5rem)]"
+          className="pg-print mb-4 bg-card p-[clamp(1rem,4vw,1.5rem)]"
         >
-          <h2 id="leave-title" className="font-display text-heading font-bold">
+          <h2 id="leave-title" className="text-heading font-bold">
             Leave this room?
           </h2>
           <p id="leave-text" className="mt-1.5 max-w-prose text-body text-inksoft">
@@ -694,7 +692,7 @@ export default function Room({ session, onLeave }: RoomProps) {
                 storeVote(session.code, null);
                 onLeave();
               }}
-              className="pg-btn pg-print-sm min-h-11 bg-clay px-4 py-2.5 font-semibold text-paper"
+              className="pg-btn min-h-11 rounded-full bg-clay px-5 py-2.5 font-semibold text-white"
             >
               Yes, leave room
             </button>
@@ -702,7 +700,7 @@ export default function Room({ session, onLeave }: RoomProps) {
               type="button"
               ref={stayButtonRef}
               onClick={() => setConfirmLeave(false)}
-              className="pg-btn pg-print-sm min-h-11 bg-paper px-4 py-2.5 font-semibold text-ink hover:bg-parchment"
+              className="pg-btn min-h-11 rounded-full border border-line bg-card px-5 py-2.5 font-semibold text-ink hover:border-ink"
             >
               Stay in the room
             </button>
@@ -711,8 +709,14 @@ export default function Room({ session, onLeave }: RoomProps) {
       )}
 
       {state === null && connectionStatus === "failed" ? (
-        <main id="main" className="flex flex-1 flex-col items-start gap-3 py-10">
-          <h1 className="font-display text-title font-bold break-words">The connection failed</h1>
+        <main
+          id="main"
+          className="pg-print flex flex-1 flex-col items-start gap-3 bg-card p-[clamp(1.25rem,5vw,3rem)]"
+        >
+          <Logo />
+          <h1 className="text-title font-extrabold tracking-tight break-words">
+            The connection failed
+          </h1>
           <p role="alert" className="max-w-md text-body text-inksoft">
             {notice?.text || "The room could not be reached."}
           </p>
@@ -720,21 +724,15 @@ export default function Room({ session, onLeave }: RoomProps) {
             <button
               type="button"
               onClick={() => setRetryNonce((value) => value + 1)}
-              className="pg-btn pg-print-sm min-h-11 bg-evergreen px-4 py-2.5 font-semibold text-paper hover:bg-felt"
+              className="pg-btn min-h-11 rounded-full bg-ink px-5 py-2.5 font-semibold text-white"
             >
               Retry connection
             </button>
-            <button
-              type="button"
-              onClick={() => setConfirmLeave(true)}
-              className="pg-btn pg-print-sm min-h-11 bg-ink px-4 py-2.5 font-semibold text-paper"
-            >
-              Leave room
-            </button>
+            {leaveButton}
           </div>
         </main>
       ) : state === null ? (
-        <main id="main" className="flex-1 pt-6">
+        <main id="main" className="flex-1">
           <RoomSkeleton />
           {notice && (
             <p role="alert" className="mt-4 text-small font-semibold text-clay">
@@ -743,33 +741,27 @@ export default function Room({ session, onLeave }: RoomProps) {
           )}
         </main>
       ) : (
-        <main id="main" className="pg-enter flex flex-1 flex-col gap-5 py-6">
-          <section className="flex flex-wrap items-end justify-between gap-4">
-            <div className="min-w-0 flex-1 basis-64">
-              <p className="pg-kicker text-brassdeep">Planning poker room</p>
-              <h1
-                ref={headingRef}
-                tabIndex={-1}
-                className="mt-1 font-display text-[clamp(1.8rem,6vw,2.75rem)] leading-tight font-black break-words outline-none"
-              >
-                {state.room.name}
-              </h1>
-              <p className="mt-1.5 text-small text-inksoft break-words">
-                Hosted by {state.room.host_name ?? "your host"} · You are {session.name}
-                {isHost ? " (host)" : ""}
-              </p>
+        <main
+          id="main"
+          className="pg-enter pg-print grid flex-1 grid-cols-1 items-stretch bg-card lg:grid-cols-[minmax(17rem,20rem)_minmax(0,1fr)]"
+        >
+          {/*
+            Invite rail. Desktop left, phone below the deck so voting
+            is first on a small screen.
+          */}
+          <aside className="order-2 flex min-w-0 flex-col gap-6 border-t border-line p-[clamp(1.25rem,4vw,2rem)] lg:order-1 lg:border-t-0 lg:border-r">
+            <div className="hidden lg:block">
+              <Logo />
             </div>
-            <div className="flex flex-wrap gap-2.5">
+            <div>
+              <p className="pg-kicker text-inksoft">Room code</p>
               <button
                 type="button"
                 onClick={() => void copyText(state.room.code, "Room code copied.")}
-                className="pg-btn pg-print-sm min-h-11 bg-ink px-4 py-2.5 text-left text-paper"
-                aria-label="Copy room code"
+                className="mt-1 block min-h-11 text-left font-mono text-[clamp(2rem,8vw,2.9rem)] leading-none font-extrabold tracking-[0.18em] break-all"
+                aria-label={`Copy room code ${state.room.code}`}
               >
-                <span className="pg-kicker block text-paper/80">Room code</span>
-                <span className="block font-mono text-heading font-bold tracking-[0.3em]">
-                  {state.room.code}
-                </span>
+                {state.room.code}
               </button>
               <button
                 type="button"
@@ -779,267 +771,286 @@ export default function Room({ session, onLeave }: RoomProps) {
                     "Invite link copied. Guests open it and land on the join form with the code filled in.",
                   )
                 }
-                className="pg-btn pg-print-sm min-h-11 bg-paper px-4 py-2.5 font-semibold text-ink hover:bg-parchment"
+                className="pg-btn mt-4 min-h-11 w-full rounded-full bg-ink px-5 py-3 font-semibold text-white hover:bg-felt"
               >
                 Copy invite link
               </button>
+              <p className="mt-3 text-small text-inksoft">
+                You are {session.name}
+                {isHost ? " (host)" : ""}. Hosted by {state.room.host_name ?? "your host"}.
+              </p>
             </div>
-          </section>
 
-          {notice && (
-            <div
-              role={notice.kind === "error" ? "alert" : "status"}
-              className={`flex flex-wrap items-center justify-between gap-2 border-[1.5px] px-3 py-2 text-small font-semibold ${noticeStyles[notice.kind]}`}
-            >
-              <span className="min-w-0 break-words">{notice.text}</span>
-              <button
-                type="button"
-                onClick={() => setNotice(null)}
-                aria-label="Dismiss message"
-                className="min-h-11 min-w-11 shrink-0 px-2 font-bold"
-              >
-                ×
-              </button>
+            <section aria-label="Stories" className="min-w-0">
+              <h2 className="pg-kicker text-inksoft">Story queue</h2>
+              <div className="mt-3 max-h-[min(30rem,65dvh)] overflow-y-auto pr-1">
+                <StoryQueue
+                  stories={state.stories}
+                  isHost={isHost}
+                  onActivate={handleActivate}
+                  disabled={!live}
+                  confirmStoryId={confirmStoryId}
+                />
+              </div>
+              {isHost && (
+                <form onSubmit={handleAddStory} className="mt-3 flex flex-wrap gap-2">
+                  <label className="sr-only" htmlFor="story-title">
+                    Story title
+                  </label>
+                  <input
+                    id="story-title"
+                    value={storyTitle}
+                    disabled={!live}
+                    onChange={(event) => setStoryTitle(event.target.value)}
+                    placeholder="Add a story"
+                    maxLength={200}
+                    autoComplete="off"
+                    className="pg-input min-h-11 min-w-0 flex-1 basis-36 border border-line bg-card px-3.5 py-2 text-body placeholder:text-inksoft disabled:opacity-60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!live}
+                    className="pg-btn min-h-11 shrink-0 rounded-xl bg-ink px-4 py-2 font-semibold text-white hover:bg-felt"
+                  >
+                    Add
+                  </button>
+                </form>
+              )}
+            </section>
+          </aside>
+
+          {/* Room screen: story bar, player cards, deck, status bar. */}
+          <section
+            aria-label="Voting"
+            className="order-1 flex min-w-0 flex-col gap-[clamp(1.25rem,4vw,2.25rem)] p-[clamp(1.25rem,4vw,2.5rem)] lg:order-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="basis-full lg:hidden">
+                  <Logo />
+                </span>
+                <h1
+                  ref={headingRef}
+                  tabIndex={-1}
+                  className="pg-kicker min-w-0 text-ink outline-none break-words"
+                >
+                  {state.room.name}
+                </h1>
+                <span className="text-small text-inksoft">
+                  {state.participants.length} in the room
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {connectionPill}
+                {connectionStatus === "failed" && (
+                  <button
+                    type="button"
+                    onClick={() => setRetryNonce((value) => value + 1)}
+                    className="pg-btn min-h-11 rounded-full bg-ink px-4 py-2 text-small font-semibold text-white"
+                  >
+                    Retry connection
+                  </button>
+                )}
+                {leaveButton}
+              </div>
             </div>
-          )}
 
-          {!live && (
-            <p role="status" className="text-small font-semibold text-clay">
-              {connectionStatus === "failed"
-                ? "Connection failed. Voting and host controls are paused. Use Retry connection above."
-                : "Not live right now. Voting and host controls are paused until the connection is back."}
-            </p>
-          )}
-
-          {/*
-            Fluid room grid. Phone: voting deck first, then people and
-            stories. Tablet (md): deck full width, people and stories
-            side by side. Desktop (lg+): sidebar left, deck right, both
-            minmax so nothing overflows up to ultrawide.
-          */}
-          <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-2 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)] xl:grid-cols-[minmax(19rem,24rem)_minmax(0,1fr)]">
-            <div className="flex min-w-0 flex-col gap-5 md:col-span-2 lg:col-span-1 lg:col-start-2 lg:row-start-1">
-              <section
-                aria-label="Voting"
-                className="pg-print pg-on-dark min-w-0 bg-felt p-[clamp(1rem,4vw,1.75rem)] text-paper"
+            {notice && (
+              <div
+                role={notice.kind === "error" ? "alert" : "status"}
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2 text-small font-semibold ${noticeStyles[notice.kind]}`}
               >
-                {activeStory ? (
-                  <>
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1 basis-56">
-                        <p className="pg-kicker text-brass">Now voting on</p>
-                        <h2 className="mt-1.5 font-display text-title leading-snug font-bold break-words">
-                          {activeStory.title}
-                        </h2>
-                      </div>
-                      <p className="pg-kicker pt-1 text-paper/80">
+                <span className="min-w-0 break-words">{notice.text}</span>
+                <button
+                  type="button"
+                  onClick={() => setNotice(null)}
+                  aria-label="Dismiss message"
+                  className="min-h-11 min-w-11 shrink-0 px-2 font-bold"
+                >
+                  ×
+                </button>
+              </div>
+            )}
+
+            {!live && (
+              <p role="status" className="text-small font-semibold text-clay">
+                {connectionStatus === "failed"
+                  ? "Connection failed. Voting and host controls are paused. Use Retry connection above."
+                  : "Not live right now. Voting and host controls are paused until the connection is back."}
+              </p>
+            )}
+
+            {activeStory ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-2xl border border-line px-[clamp(1rem,3vw,1.5rem)] py-4">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-2">
+                    <span className="rounded-full bg-[#e3ecfd] px-2.5 py-1 text-[0.68rem] font-bold tracking-[0.12em] text-[#2456a6] uppercase">
+                      {state.round?.revealed ? "Revealed" : "Now voting"}
+                    </span>
+                    <h2 className="min-w-0 text-[clamp(1.3rem,4.5vw,1.9rem)] leading-tight font-extrabold tracking-tight break-words">
+                      {activeStory.title}
+                    </h2>
+                  </div>
+                  <p className="text-small font-medium text-inksoft">
+                    Host: {state.room.host_name ?? "your host"}
+                  </p>
+                </div>
+
+                <p className="sr-only" role="status">
+                  {state.round?.revealed
+                    ? "Cards are face up."
+                    : `${voteCount} of ${state.participants.length} cards in.`}
+                  {pendingVote &&
+                    ` Your ${cardLabel(pendingVote)} card is sending and is not counted until the server confirms it.`}
+                  {!pendingVote &&
+                    myVote &&
+                    !state.round?.revealed &&
+                    ` Your card is ${cardLabel(myVote)}. Pick another card to change it.`}
+                </p>
+
+                <PlayerCards participants={state.participants} round={state.round} myId={myId} />
+
+                <div className="mt-auto">
+                  <p className="pg-kicker text-inksoft" id="deck-label">
+                    Your card
+                    {pendingVote
+                      ? ` - ${cardLabel(pendingVote)} sending`
+                      : myVote && !state.round?.revealed
+                        ? ` - ${cardLabel(myVote)} picked`
+                        : ""}
+                  </p>
+                  <div
+                    className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,3.9rem),1fr))] gap-[clamp(0.45rem,1.8vw,0.8rem)]"
+                    role="group"
+                    aria-labelledby="deck-label"
+                  >
+                    {state.deck.map((value) => {
+                      const selected = displayedVote === value;
+                      const isPending = pendingVote === value;
+                      const faceUp = state.round?.revealed ?? false;
+                      const spoken =
+                        value === "?"
+                          ? "Vote question mark, needs more detail"
+                          : value === "pass"
+                            ? "Vote Pass, sit this story out"
+                            : `Vote ${value} points`;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          disabled={faceUp || !live}
+                          onClick={() => handleVote(value)}
+                          aria-pressed={selected}
+                          aria-label={`${spoken}${isPending ? ", sending, not confirmed yet" : selected ? ", your current card" : ""}`}
+                          className={`pg-deck-card flex aspect-[3/4] min-h-11 min-w-11 items-center justify-center overflow-hidden rounded-xl border px-0.5 font-extrabold tracking-tight ${
+                            value === "pass"
+                              ? "text-[clamp(0.85rem,3vw,1.05rem)]"
+                              : "text-[clamp(1.25rem,4.5vw,1.8rem)]"
+                          } ${
+                            selected
+                              ? "border-ink bg-ink text-white shadow-[0_14px_28px_-14px_rgba(20,24,26,0.55)]"
+                              : "border-line bg-card text-ink"
+                          } ${isPending ? "border-dashed opacity-80" : ""} ${
+                            faceUp || !live ? "opacity-50" : ""
+                          }`}
+                        >
+                          {cardLabel(value)}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-line px-[clamp(1rem,3vw,1.5rem)] py-3.5">
+                    <p className="text-body">
+                      <strong className="font-extrabold">
                         {state.round?.revealed
-                          ? "Cards face up"
-                          : `${voteCount} of ${state.participants.length} cards in`}
-                      </p>
-                    </div>
-                    <p className="mt-2 max-w-prose text-small text-paper/85">
-                      {state.round?.revealed
-                        ? "Talk it through, then reset the round or move to the next story."
-                        : "Pick a card. It stays face down until the host calls the reveal."}
-                      {pendingVote &&
-                        ` Your ${cardLabel(pendingVote)} card is sending and is not counted until the server confirms it.`}
-                      {!pendingVote &&
-                        myVote &&
-                        !state.round?.revealed &&
-                        ` Your card is ${cardLabel(myVote)}. Pick another card to change it.`}
+                          ? "Cards face up."
+                          : `${voteCount} of ${state.participants.length} voted.`}
+                      </strong>{" "}
+                      {!state.round?.revealed && waitingNames.length > 0 && (
+                        <span className="text-inksoft">
+                          Waiting for {waitingNames.slice(0, 3).join(", ")}
+                          {waitingNames.length > 3 ? ` and ${waitingNames.length - 3} more` : ""}.
+                        </span>
+                      )}
+                      {state.round?.revealed && (
+                        <span className="text-inksoft">
+                          Talk it through, then reset or move on.
+                        </span>
+                      )}
                     </p>
-
-                    {/* Seat chips repeat the presence list visually, so
-                        assistive tech reads the list once (B14). */}
-                    <ul className="mt-5 flex flex-wrap gap-2" aria-hidden="true">
-                      {state.participants.map((person) => {
-                        const hasVoted = (state.round?.voted ?? []).includes(person.id);
-                        const isMe = myId !== null && person.id === myId;
-                        const label = seatLabels.get(person.id) ?? person.name;
-                        return (
-                          <li
-                            key={person.id}
-                            className="pg-pop flex max-w-full items-center gap-2 rounded-full border border-paper/35 py-1 pr-3 pl-1"
-                            title={label}
-                          >
-                            <span
-                              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[0.7rem] font-bold ${
-                                person.is_host ? "bg-brass text-ink" : "bg-paper text-ink"
-                              }`}
-                            >
-                              {initialOf(person.name)}
-                            </span>
-                            <span className="min-w-0 text-small break-words">
-                              {label}
-                              {isMe ? " (You)" : ""}
-                            </span>
-                            <span
-                              className={`inline-block h-4 w-2.5 shrink-0 rounded-[2px] border ${
-                                hasVoted
-                                  ? "border-brass bg-brass"
-                                  : "border-paper/50 bg-transparent"
-                              }`}
-                            />
-                          </li>
-                        );
-                      })}
-                    </ul>
-
                     <div
-                      className="mx-auto mt-6 grid w-full max-w-[44rem] grid-cols-5 gap-[clamp(0.375rem,2vw,0.875rem)] pt-2"
-                      role="group"
-                      aria-label="Pick your card"
+                      className="h-1.5 min-w-24 flex-1 basis-32 overflow-hidden rounded-full bg-line"
+                      role="progressbar"
+                      aria-label="Votes in"
+                      aria-valuemin={0}
+                      aria-valuemax={state.participants.length}
+                      aria-valuenow={voteCount}
                     >
-                      {state.deck.map((value, index) => {
-                        const selected = displayedVote === value;
-                        const isPending = pendingVote === value;
-                        const faceUp = state.round?.revealed ?? false;
-                        const tilt = (index < 5 ? index - 2 : 7 - index) * 1.1;
-                        const spoken =
-                          value === "?"
-                            ? "Vote question mark, needs more detail"
-                            : value === "pass"
-                              ? "Vote Pass, sit this story out"
-                              : `Vote ${value} points`;
-                        return (
-                          <button
-                            key={value}
-                            type="button"
-                            disabled={faceUp || !live}
-                            onClick={() => handleVote(value)}
-                            aria-pressed={selected}
-                            aria-label={`${spoken}${isPending ? ", sending, not confirmed yet" : selected ? ", your current card" : ""}`}
-                            style={{ "--tilt": `${tilt}deg` } as React.CSSProperties}
-                            className={`pg-deck-card flex aspect-[3/4] min-h-11 min-w-11 items-center justify-center overflow-hidden rounded-lg border-2 px-0.5 font-display font-black ${
-                              value === "pass"
-                                ? "text-[clamp(0.8rem,3.5vw,1.15rem)]"
-                                : "text-[clamp(1.2rem,5vw,2.2rem)]"
-                            } ${
-                              selected
-                                ? "border-brass bg-brass text-ink"
-                                : "border-ink bg-card text-ink hover:bg-parchment"
-                            } ${isPending ? "border-dashed opacity-80" : ""} ${
-                              faceUp || !live ? "opacity-60" : ""
-                            }`}
-                          >
-                            {cardLabel(value)}
-                          </button>
-                        );
-                      })}
+                      <div
+                        className="h-full rounded-full bg-ink transition-[width] duration-300"
+                        style={{ width: `${progress}%` }}
+                      />
                     </div>
                     {isHost && (
-                      <div className="mt-6 flex flex-wrap gap-2.5 border-t border-paper/25 pt-5">
+                      <div className="flex flex-wrap gap-2.5">
+                        <button
+                          type="button"
+                          disabled={!live}
+                          onClick={handleReset}
+                          className={`pg-btn min-h-11 rounded-full px-4 py-2.5 text-small font-semibold ${
+                            confirmReset
+                              ? "bg-clay text-white"
+                              : "border border-line bg-card text-ink hover:border-ink"
+                          }`}
+                        >
+                          {confirmReset ? "Confirm reset" : "Reset round"}
+                        </button>
                         <button
                           type="button"
                           disabled={!live || state.round?.revealed || voteCount === 0}
                           onClick={handleReveal}
-                          className={`pg-btn min-h-11 border-[1.5px] border-ink px-5 py-2.5 font-bold ${
-                            confirmReveal
-                              ? "bg-clay text-paper"
-                              : "bg-brass text-ink hover:bg-paper"
+                          className={`pg-btn min-h-11 rounded-full px-6 py-2.5 font-bold text-white ${
+                            confirmReveal ? "bg-clay" : "bg-ink hover:bg-felt"
                           }`}
                         >
                           {confirmReveal
                             ? `Confirm reveal (${voteCount} of ${state.participants.length} voted)`
                             : "Reveal cards"}
                         </button>
-                        <button
-                          type="button"
-                          disabled={!live}
-                          onClick={handleReset}
-                          className={`pg-btn min-h-11 border-[1.5px] px-4 py-2.5 font-semibold ${
-                            confirmReset
-                              ? "border-clay bg-clay text-paper"
-                              : "border-paper/60 text-paper hover:bg-paper/10"
-                          }`}
-                        >
-                          {confirmReset ? "Confirm reset" : "Reset round"}
-                        </button>
                       </div>
                     )}
-                  </>
-                ) : (
-                  <div className="py-8 text-center">
-                    <p className="pg-kicker text-brass">The table is set</p>
-                    <h2 className="mt-2 font-display text-title font-bold">No story is live yet</h2>
-                    <p className="mx-auto mt-2 max-w-sm text-body text-paper/85">
-                      {isHost
-                        ? "Add the first story below and voting opens at once. Later stories wait in the queue until you start them."
-                        : "The host is preparing the first story. Your cards will appear here."}
-                    </p>
                   </div>
-                )}
-              </section>
 
-              {state.round && <ResultsPanel round={state.round} myId={myId} />}
-            </div>
-
-            <div className="grid min-w-0 gap-5 md:col-span-2 md:grid-cols-2 lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:grid-cols-1">
-              <section
-                aria-label="Participants"
-                className="pg-print min-w-0 bg-card p-[clamp(1rem,3vw,1.25rem)]"
-              >
-                <h2 className="flex flex-wrap items-baseline justify-between gap-2 font-display text-heading font-bold">
-                  At the table
-                  <span className="pg-kicker text-inksoft">{state.participants.length} seated</span>
+                  {state.round && (
+                    <div className="mt-5">
+                      <ResultsPanel round={state.round} myId={myId} />
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
+                <p className="pg-kicker text-inksoft">The room is ready</p>
+                <h2 className="mt-2 text-title font-extrabold tracking-tight">
+                  No story is live yet
                 </h2>
-                <div className="mt-3 max-h-[min(32rem,70dvh)] overflow-y-auto pr-1">
-                  <PresenceList
-                    participants={state.participants}
-                    votedIds={state.round?.voted ?? []}
-                    myId={myId}
-                    revealed={state.round?.revealed ?? false}
-                  />
+                <p className="mx-auto mt-2 max-w-sm text-body text-inksoft">
+                  {isHost
+                    ? "Add the first story in the queue and voting opens at once. Later stories wait until you start them."
+                    : "The host is preparing the first story. Your cards will appear here."}
+                </p>
+                <div className="mt-8 w-full max-w-xl text-left">
+                  <PlayerCards participants={state.participants} round={state.round} myId={myId} />
                 </div>
-              </section>
-
-              <section
-                aria-label="Stories"
-                className="pg-print min-w-0 bg-card p-[clamp(1rem,3vw,1.25rem)]"
-              >
-                <h2 className="font-display text-heading font-bold">Story queue</h2>
-                <div className="mt-2 max-h-[min(32rem,70dvh)] overflow-y-auto pr-1">
-                  <StoryQueue
-                    stories={state.stories}
-                    isHost={isHost}
-                    onActivate={handleActivate}
-                    disabled={!live}
-                    confirmStoryId={confirmStoryId}
-                  />
-                </div>
-                {isHost && (
-                  <form onSubmit={handleAddStory} className="mt-3 flex flex-wrap gap-2">
-                    <label className="sr-only" htmlFor="story-title">
-                      Story title
-                    </label>
-                    <input
-                      id="story-title"
-                      value={storyTitle}
-                      disabled={!live}
-                      onChange={(event) => setStoryTitle(event.target.value)}
-                      placeholder="Add a story"
-                      maxLength={200}
-                      autoComplete="off"
-                      className="pg-input min-h-11 min-w-0 flex-1 basis-40 border-[1.5px] border-ink bg-paper px-3 py-2 text-body placeholder:text-inksoft disabled:opacity-60"
-                    />
-                    <button
-                      type="submit"
-                      disabled={!live}
-                      className="pg-btn pg-print-sm min-h-11 shrink-0 bg-evergreen px-3.5 py-2 font-semibold text-paper hover:bg-felt"
-                    >
-                      Add
-                    </button>
-                  </form>
-                )}
-              </section>
-            </div>
-          </div>
+              </div>
+            )}
+          </section>
         </main>
       )}
 
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-5 text-small text-inksoft">
-        <span>PointGoblin is a real-time planning poker app and a backend portfolio project.</span>
+      <footer className="flex flex-wrap items-center justify-between gap-2 px-2 py-5 text-small text-inksoft">
+        <span>PointGoblin - real-time planning poker. Hidden votes, live reveal.</span>
         <a
           className="inline-flex min-h-11 min-w-11 items-center justify-center text-ink hover:text-evergreen"
           href="https://github.com/Abhisheklang"

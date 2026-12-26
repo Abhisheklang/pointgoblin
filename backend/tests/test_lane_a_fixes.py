@@ -614,10 +614,10 @@ def test_versions_and_pinned_dependencies_agree():
     import tomllib
 
     pyproject = tomllib.loads((BACKEND_DIR / "pyproject.toml").read_text())
-    assert pyproject["project"]["version"] == "1.0.1"
+    assert pyproject["project"]["version"] == "1.1.0"
     from app.main import app
 
-    assert app.version == "1.0.1"
+    assert app.version == "1.1.0"
     requirements = [
         line.strip()
         for line in (BACKEND_DIR / "requirements.txt").read_text().splitlines()

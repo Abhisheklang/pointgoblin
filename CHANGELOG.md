@@ -18,12 +18,24 @@ The version lives in four hand-synced places, and they must always agree:
 
 To release: bump all four to the same new version, move the Unreleased
 entries below under that version with the date, commit, then tag and
-push the tag (`git tag v1.0.1`, `git push origin v1.0.1`). CI fails
+push the tag (`git tag v1.1.0`, `git push origin v1.1.0`). CI fails
 when the four sites disagree, and the release workflow fails when the
 tag does not match them, builds both Docker images, and publishes the
 GitHub release.
 
 ## Unreleased
+
+## 1.1.0 - 26 December 2026
+
+* Room screen redesigned around the layout real planning poker tools
+  use: invite rail with the room code and story queue, story bar,
+  player cards that sit face down while voting and flip up with the
+  lowest and highest marked, one deck row, and a status bar naming
+  who is still thinking with the reveal action.
+* On a phone the deck comes first and the invite rail moves below
+  it. The layout is fluid at any width, with no sideways scrolling.
+* Average and agreement now sit in one results panel under the
+  status bar.
 
 ## 1.0.1 - 26 December 2026
 

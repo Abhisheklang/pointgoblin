@@ -268,7 +268,7 @@ else:
 
 app = FastAPI(
     title="PointGoblin API",
-    version="1.0.1",
+    version="1.1.0",
     lifespan=lifespan,
     docs_url=docs_url,
     redoc_url=redoc_url,

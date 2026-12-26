@@ -37,7 +37,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500..900;1,9..144,500..900&family=IBM+Plex+Mono:wght@500;600&family=Inter+Tight:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter+Tight:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
     <script type="application/ld+json">
@@ -52,17 +52,17 @@
     </script>
     <style>
       :root {
-        --paper: #f7f2e2;
-        --parchment: #efe6cc;
-        --card: #fffdf4;
-        --ink: #152a1e;
-        --inksoft: #47543f;
-        --evergreen: #17573a;
-        --felt: #0d3524;
-        --brass: #dcb254;
-        --brassdeep: #74520f;
-        --line: #d9cfb2;
-        --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
+        --paper: #f3f4f1;
+        --parchment: #e9f2ec;
+        --card: #ffffff;
+        --ink: #14181a;
+        --inksoft: #57625c;
+        --evergreen: #0d7a4c;
+        --felt: #0a3d29;
+        --brass: #cdeeda;
+        --brassdeep: #0d6b43;
+        --line: #e2e5e0;
+        --serif: "Inter Tight", "Segoe UI", system-ui, sans-serif;
         --sans: "Inter Tight", "Segoe UI", system-ui, sans-serif;
         --mono: "IBM Plex Mono", Consolas, monospace;
         --dur-fast: 120ms;
@@ -79,8 +79,7 @@
         margin: 0;
         font-family: var(--sans);
         background-color: var(--paper);
-        background-image: radial-gradient(rgba(21, 42, 30, 0.055) 1px, transparent 1.4px);
-        background-size: 22px 22px;
+        
         color: var(--ink);
         line-height: 1.6;
         overflow-x: clip;
@@ -130,7 +129,7 @@
         justify-content: space-between;
         gap: 8px 16px;
         padding: 12px 0;
-        border-bottom: 2px solid var(--ink);
+        border-bottom: 1px solid var(--line);
       }
       .brand {
         display: inline-flex;
@@ -184,7 +183,7 @@
       .hero h1 .line2 {
         display: block;
         color: var(--evergreen);
-        font-style: italic;
+        letter-spacing: -0.03em;
       }
       .hero p.lede {
         color: var(--inksoft);
@@ -205,8 +204,8 @@
         font-weight: 700;
         font-size: 1.05rem;
         padding: 13px 26px;
-        border: 1.5px solid var(--ink);
-        box-shadow: 4px 4px 0 rgba(21, 42, 30, 0.9);
+        border: 1px solid var(--line);
+        border-radius: 999px; box-shadow: 0 12px 28px -16px rgba(20,24,26,0.45);
         text-decoration: none;
         transition:
           transform var(--dur-fast) var(--ease-out),
@@ -323,7 +322,7 @@
       /* Deck strip */
       .strip {
         border-top: 2px solid var(--ink);
-        border-bottom: 2px solid var(--ink);
+        border-bottom: 1px solid var(--line);
         background: var(--parchment);
         overflow: hidden;
         padding: 9px 0;
@@ -409,7 +408,7 @@
       .band {
         background: var(--parchment);
         border-top: 2px solid var(--ink);
-        border-bottom: 2px solid var(--ink);
+        border-bottom: 1px solid var(--line);
         margin-top: 52px;
       }
       .cols {
@@ -479,7 +478,7 @@
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
         gap: 22px;
         border-top: 2px solid var(--ink);
-        border-bottom: 2px solid var(--ink);
+        border-bottom: 1px solid var(--line);
         padding: 20px 0 6px;
         margin-top: 44px;
       }
@@ -488,7 +487,7 @@
       }
       .proof b {
         display: block;
-        font-family: "Fraunces", Georgia, serif;
+        font-family: "Inter Tight", system-ui, sans-serif;
         font-size: 2rem;
         font-weight: 900;
         color: var(--evergreen);
@@ -513,7 +512,7 @@
         font-family: "IBM Plex Mono", monospace;
         font-size: 0.85rem;
         background: var(--parchment);
-        border: 1.5px solid var(--ink);
+        border: 1px solid var(--line);
         padding: 12px 14px;
         margin: 0 0 16px;
         overflow-x: auto;
