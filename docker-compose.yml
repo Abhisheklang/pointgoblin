@@ -1,6 +1,25 @@
+# PointGoblin local and single-host stack.
+# Only nginx publishes a port. Put a TLS terminator in front of it before
+# exposing this stack to the internet; nginx itself serves plain HTTP.
+# Values come from .env (copy .env.example to .env for a local trial).
+# ENVIRONMENT defaults to dev so the placeholder trial values start.
+# For a real deployment set ENVIRONMENT=production plus strong random
+# JWT_SECRET and POSTGRES_PASSWORD values; the API then refuses the
+# known placeholder secrets.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
     environment:
       POSTGRES_USER: pointgoblin
       POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a strong random value}"
@@ -15,6 +34,15 @@ services:
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+    # Presence and pub/sub only, on the private compose network, so no
+    # password. Persistence keeps rate limit counters across restarts.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -23,16 +51,33 @@ services:
 
   api1: &api
     build: ./backend
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
     environment: &api_env
+      ENVIRONMENT: ${ENVIRONMENT:-dev}
       DATABASE_URL: "postgresql+psycopg://pointgoblin:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a strong random value}@postgres:5432/pointgoblin"
       REDIS_URL: redis://redis:6379/0
       EVENT_BUS: redis
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set to a strong random value}
+      # Forwarded so a load test can set RATE_LIMIT_ENABLED=false in .env
+      # for that run only. Leave it true for any real deployment.
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      # API ports are unpublished; only nginx on the private compose
+      # network can reach the APIs, so its forwarded client IP is trusted.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.16.0.0/12,10.0.0.0/8,192.168.0.0/16}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
   api2:
     <<: *api
@@ -40,19 +85,43 @@ services:
 
   frontend:
     build: ./frontend
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
     expose:
       - "80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
   nginx:
     image: nginx:1.27-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
     ports:
       - "8080:80"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
-      - api1
-      - api2
-      - frontend
+      api1:
+        condition: service_healthy
+      api2:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 volumes:
   postgres_data:
+  redis_data:

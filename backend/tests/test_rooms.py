@@ -70,10 +70,11 @@ def test_guest_token_from_another_room_is_rejected(client, host_and_room):
     guest_headers = auth_headers(guest["access_token"])
 
     read = client.get(f"/api/rooms/{other_code}", headers=guest_headers)
-    assert read.status_code == 403
+    # Same answer as a missing room, so codes cannot be probed (H6).
+    assert read.status_code == 404
 
     vote = client.post(f"/api/rooms/{other_code}/vote", json={"value": "5"}, headers=guest_headers)
-    assert vote.status_code == 403
+    assert vote.status_code == 404
 
     own = client.get(f"/api/rooms/{room['room']['code']}", headers=guest_headers)
     assert own.status_code == 200

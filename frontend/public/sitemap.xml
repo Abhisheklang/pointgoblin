@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- No public origin is baked into the build. Whoever deploys this
+     replaces the placeholder origin below with the real one and adds
+     the Sitemap line back to robots.txt. Shipping localhost URLs was
+     the bug this replaces. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>http://localhost/</loc>
+    <loc>https://example.com/</loc>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
   </url>

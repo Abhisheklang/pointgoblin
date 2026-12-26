@@ -3,22 +3,43 @@
 Usage:
     python load_test.py --clients 300 --base http://localhost:8000
 
+Prerequisites:
+- Dependencies: pip install -r loadtest/requirements.txt
+  (or the backend dev requirements, which include the same packages).
+- The stack under test must run with RATE_LIMIT_ENABLED=false. Every
+  client joins from one IP address, and the normal join rate limit
+  (20 per minute per IP) stops the run at client 21 with HTTP 429.
+  That setting is for a local test stack only; never deploy with it.
+- --base is the API address. For the no-Docker run that is
+  http://localhost:8000. For the Compose stack the API ports are not
+  published, so use http://localhost:8080 and let nginx proxy it, with
+  RATE_LIMIT_ENABLED=false set in .env for that run.
+- --clients is capped at 300, the room participant limit. The host
+  account created for the run is left behind in the database.
+
 Phases, all measured and printed as JSON:
 1. Connect: every client opens a WebSocket to the same room.
 2. Single vote broadcast: one client votes and we time how long the
    update takes to reach every other client.
-3. Everyone votes: all clients vote at once and we time full convergence,
-   meaning every client has seen every vote, and count messages per second.
+3. Everyone votes: all clients send a vote in one gathered burst and we
+   time full convergence, meaning every client has seen every vote, and
+   count messages per second.
 """
 
 import argparse
 import asyncio
 import json
+import secrets
 import statistics
+import sys
 import time
+from urllib.parse import urlparse
 
 import httpx
 import websockets
+
+MAX_CLIENTS = 300  # room participant limit in backend/app/config.py
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 def percentile(values: list[float], fraction: float) -> float | None:
@@ -28,43 +49,84 @@ def percentile(values: list[float], fraction: float) -> float | None:
     return round(ordered[min(len(ordered) - 1, int(len(ordered) * fraction))], 1)
 
 
+def check(response: httpx.Response, step: str) -> dict:
+    """Return the JSON body, or stop with the status and body shown."""
+    if response.status_code >= 400:
+        hint = ""
+        if response.status_code == 429:
+            hint = (
+                " Rate limited: restart the stack under test with "
+                "RATE_LIMIT_ENABLED=false (local test stacks only)."
+            )
+        raise SystemExit(
+            f"{step} failed with HTTP {response.status_code}: "
+            f"{response.text[:500]}{hint}"
+        )
+    return response.json()
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--clients", type=int, default=200)
     parser.add_argument("--base", default="http://localhost:8000")
+    parser.add_argument(
+        "--allow-remote",
+        action="store_true",
+        help="allow a non-localhost --base (creates accounts and load there)",
+    )
     args = parser.parse_args()
+    if not 1 <= args.clients <= MAX_CLIENTS:
+        parser.error(f"--clients must be between 1 and {MAX_CLIENTS} (room cap)")
+    host = urlparse(args.base).hostname or ""
+    if host not in LOCAL_HOSTS and not args.allow_remote:
+        parser.error(
+            f"--base host {host!r} is not localhost; pass --allow-remote "
+            "only for a stack you own and mean to load"
+        )
     ws_base = args.base.replace("http://", "ws://").replace("https://", "wss://")
     total = args.clients
 
     async with httpx.AsyncClient(timeout=60, trust_env=False) as client:
         stamp = int(time.time())
-        reg = await client.post(
-            f"{args.base}/api/auth/register",
-            json={
-                "email": f"load{stamp}@example.com",
-                "name": "Load Host",
-                "password": "password123",
-            },
+        reg = check(
+            await client.post(
+                f"{args.base}/api/auth/register",
+                json={
+                    "email": f"load{stamp}-{secrets.token_hex(4)}@example.com",
+                    "name": "Load Host",
+                    "password": secrets.token_urlsafe(24),
+                },
+            ),
+            "register host",
         )
-        host_token = reg.json()["access_token"]
-        room = await client.post(
-            f"{args.base}/api/rooms",
-            json={"name": "Load test room"},
-            headers={"Authorization": f"Bearer {host_token}"},
+        host_token = reg["access_token"]
+        room = check(
+            await client.post(
+                f"{args.base}/api/rooms",
+                json={"name": "Load test room"},
+                headers={"Authorization": f"Bearer {host_token}"},
+            ),
+            "create room",
         )
-        code = room.json()["room"]["code"]
-        await client.post(
-            f"{args.base}/api/rooms/{code}/stories",
-            json={"title": "Load test story"},
-            headers={"Authorization": f"Bearer {host_token}"},
+        code = room["room"]["code"]
+        check(
+            await client.post(
+                f"{args.base}/api/rooms/{code}/stories",
+                json={"title": "Load test story"},
+                headers={"Authorization": f"Bearer {host_token}"},
+            ),
+            "create story",
         )
         guest_tokens: list[str] = []
         for index in range(total):
-            joined = await client.post(
-                f"{args.base}/api/rooms/join",
-                json={"code": code, "name": f"Load Guest {index}"},
+            joined = check(
+                await client.post(
+                    f"{args.base}/api/rooms/join",
+                    json={"code": code, "name": f"Load Guest {index}"},
+                ),
+                f"join guest {index}",
             )
-            guest_tokens.append(joined.json()["access_token"])
+            guest_tokens.append(joined["access_token"])
 
     sockets: list[websockets.WebSocketClientProtocol] = []
     connect_ms: list[float] = []
@@ -97,12 +159,22 @@ async def main() -> None:
         asyncio.create_task(reader())
 
     connect_started = time.perf_counter()
-    await asyncio.gather(
+    results = await asyncio.gather(
         *(connect_one(i, token) for i, token in enumerate(guest_tokens)),
         return_exceptions=True,
     )
     connect_wall = time.perf_counter() - connect_started
     connected = len(sockets)
+    failures = [r for r in results if isinstance(r, BaseException)]
+    if connected == 0:
+        first = failures[0] if failures else "no sockets connected"
+        raise SystemExit(f"no client could connect: {first!r}")
+    if failures:
+        print(
+            f"warning: {len(failures)} of {total} connects failed, "
+            f"continuing with {connected}",
+            file=sys.stderr,
+        )
 
     async def wait_for_count(target: int, timeout: float) -> float | None:
         deadline = time.perf_counter() + timeout
@@ -118,13 +190,21 @@ async def main() -> None:
     single_started = time.perf_counter()
     await sockets[0].send(json.dumps({"action": "vote", "value": "5"}))
     single_done = await wait_for_count(1, 60)
-    single_ms = None if single_done is None else round((single_done - single_started) * 1000, 1)
+    single_ms = (
+        None
+        if single_done is None
+        else round((single_done - single_started) * 1000, 1)
+    )
 
     phase_started = time.perf_counter()
     messages_before = messages_received
-    for socket in sockets:
-        await socket.send(json.dumps({"action": "vote", "value": "8"}))
-    full_done = await wait_for_count(total, 90)
+    await asyncio.gather(
+        *(socket.send(json.dumps({"action": "vote", "value": "8"})) for socket in sockets),
+        return_exceptions=True,
+    )
+    # Convergence target is the number of connected clients, since a
+    # failed connect cannot vote.
+    full_done = await wait_for_count(connected, 90)
     phase_seconds = (full_done or time.perf_counter()) - phase_started
     phase_messages = messages_received - messages_before
 

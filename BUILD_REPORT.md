@@ -1,5 +1,7 @@
 # PointGoblin Build Report
 
+> Historical record, kept as written on 24 November 2026. It does not describe the current tree. Since then the design, logo and palette below were superseded by REDESIGN_REPORT.md, the test suite has grown well past the counts quoted here, the logo sheet screenshot and the 1080p recording listed here are no longer in the repo (screenshots/ holds six captures and recordings/ holds the animated preview plus a 720p recording), the project has been published on GitHub, and the current version is 1.0.1. For the current state read README.md and CHANGELOG.md.
+
 Date: 24 November 2026. Status: complete local package, verified on the development virtual machine. Nothing was published, registered, or deployed to a public host.
 
 ## What was built

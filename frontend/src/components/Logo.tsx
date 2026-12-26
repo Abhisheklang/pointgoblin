@@ -2,14 +2,11 @@ interface LogoProps {
   compact?: boolean;
 }
 
+// The mark is decorative next to the visible wordmark, so assistive tech
+// hears "PointGoblin" once, not twice (B17).
 export function LogoMark() {
   return (
-    <svg
-      viewBox="0 0 64 64"
-      className="h-10 w-10 shrink-0"
-      role="img"
-      aria-label="PointGoblin logo"
-    >
+    <svg viewBox="0 0 64 64" className="h-10 w-10 shrink-0" aria-hidden="true" focusable="false">
       <rect
         x="19"
         y="8"
@@ -42,7 +39,11 @@ export function LogoMark() {
 
 export default function Logo({ compact = false }: LogoProps) {
   return (
-    <span className="inline-flex items-center gap-2.5">
+    <span
+      className="inline-flex min-w-0 items-center gap-2.5"
+      role={compact ? "img" : undefined}
+      aria-label={compact ? "PointGoblin" : undefined}
+    >
       <LogoMark />
       {!compact && (
         <span className="font-display text-[1.35rem] leading-none font-bold tracking-tight text-ink">

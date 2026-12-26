@@ -2,5 +2,3 @@ User-agent: *
 Allow: /
 Disallow: /app.html
 Disallow: /ws/
-
-Sitemap: http://localhost/sitemap.xml

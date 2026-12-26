@@ -2,7 +2,7 @@
 
 import json
 
-from conftest import auth_headers
+from conftest import auth_headers, ws_url
 
 from app.security import decode_token
 
@@ -21,8 +21,8 @@ def test_two_clients_see_each_other_vote_and_reveal(client, host_and_room):
                 return state
 
     with (
-        client.websocket_connect(f"/ws/rooms/{code}?token={host['access_token']}") as host_socket,
-        client.websocket_connect(f"/ws/rooms/{code}?token={guest['access_token']}") as guest_socket,
+        client.websocket_connect(ws_url(client, code, host["access_token"])) as host_socket,
+        client.websocket_connect(ws_url(client, code, guest["access_token"])) as guest_socket,
     ):
         latest_state(host_socket, 0)
         guest_socket.send_text(json.dumps({"action": "vote", "value": "5"}))
@@ -46,9 +46,7 @@ def test_non_object_message_does_not_kill_the_socket(client, host_and_room):
     headers = auth_headers(host["access_token"])
     client.post(f"/api/rooms/{code}/stories", json={"title": "Sturdy"}, headers=headers)
     guest = client.post("/api/rooms/join", json={"code": code, "name": "Ned Robust"}).json()
-    with client.websocket_connect(
-        f"/ws/rooms/{code}?token={guest['access_token']}"
-    ) as guest_socket:
+    with client.websocket_connect(ws_url(client, code, guest["access_token"])) as guest_socket:
         guest_socket.receive_text()
         for junk in ("123", "[]", '"x"', "not json"):
             guest_socket.send_text(junk)
@@ -77,9 +75,7 @@ def test_oversized_message_is_ignored_and_socket_survives(client, host_and_room)
     headers = auth_headers(host["access_token"])
     client.post(f"/api/rooms/{code}/stories", json={"title": "Big"}, headers=headers)
     guest = client.post("/api/rooms/join", json={"code": code, "name": "Omar Large"}).json()
-    with client.websocket_connect(
-        f"/ws/rooms/{code}?token={guest['access_token']}"
-    ) as guest_socket:
+    with client.websocket_connect(ws_url(client, code, guest["access_token"])) as guest_socket:
         guest_socket.receive_text()
         guest_socket.send_text("x" * (70 * 1024))
         guest_socket.send_text(json.dumps({"action": "vote", "value": "2"}))
@@ -95,7 +91,7 @@ def test_room_state_does_not_leak_the_host_user_id(client, host_and_room):
     code = room["room"]["code"]
     guest = client.post("/api/rooms/join", json={"code": code, "name": "Ivy Insider"}).json()
     host_id = decode_token(host["access_token"])["sub"]
-    with client.websocket_connect(f"/ws/rooms/{code}?token={host['access_token']}") as socket:
+    with client.websocket_connect(ws_url(client, code, host["access_token"])) as socket:
         socket.receive_text()
         state = client.get(f"/api/rooms/{code}", headers=auth_headers(guest["access_token"])).json()
     participants = state["participants"]
@@ -108,15 +104,20 @@ def test_room_state_does_not_leak_the_host_user_id(client, host_and_room):
 
 
 def test_websocket_rejects_a_bad_token(client, host_and_room):
+    # A session token in the URL is not accepted at all any more (H7);
+    # only a single use ticket connects, and a bogus one closes 4401.
+    from starlette.websockets import WebSocketDisconnect
+
     _, room = host_and_room
     code = room["room"]["code"]
-    try:
-        with client.websocket_connect(f"/ws/rooms/{code}?token=not-a-token") as socket:
-            socket.receive_text()
-        raised = False
-    except Exception:
-        raised = True
-    assert raised
+    for url in (f"/ws/rooms/{code}?token=not-a-real-token", f"/ws/rooms/{code}?ticket=bogus"):
+        try:
+            with client.websocket_connect(url) as socket:
+                socket.receive_text()
+            raised = None
+        except WebSocketDisconnect as exc:
+            raised = exc.code
+        assert raised == 4401
 
 
 def test_guest_socket_cannot_reveal(client, host_and_room):
@@ -127,9 +128,7 @@ def test_guest_socket_cannot_reveal(client, host_and_room):
     headers = auth_headers(host["access_token"])
     client.post(f"/api/rooms/{code}/stories", json={"title": "Guarded"}, headers=headers)
     guest = client.post("/api/rooms/join", json={"code": code, "name": "Gary Guest"}).json()
-    with client.websocket_connect(
-        f"/ws/rooms/{code}?token={guest['access_token']}"
-    ) as guest_socket:
+    with client.websocket_connect(ws_url(client, code, guest["access_token"])) as guest_socket:
         guest_socket.send_text(json.dumps({"action": "vote", "value": "3"}))
         guest_socket.send_text(json.dumps({"action": "reveal"}))
         state = {}
@@ -153,10 +152,10 @@ def test_closing_a_duplicate_socket_keeps_presence(client, host_and_room):
     headers = auth_headers(host["access_token"])
     client.post(f"/api/rooms/{code}/stories", json={"title": "Dup"}, headers=headers)
     guest = client.post("/api/rooms/join", json={"code": code, "name": "Dee Duplicate"}).json()
-    guest_url = f"/ws/rooms/{code}?token={guest['access_token']}"
-    with client.websocket_connect(f"/ws/rooms/{code}?token={host['access_token']}") as host_socket:
-        with client.websocket_connect(guest_url):
-            with client.websocket_connect(guest_url):
+    # Tickets are single use, so each socket mints its own.
+    with client.websocket_connect(ws_url(client, code, host["access_token"])) as host_socket:
+        with client.websocket_connect(ws_url(client, code, guest["access_token"])):
+            with client.websocket_connect(ws_url(client, code, guest["access_token"])):
                 pass
             # The duplicate closed; the guest is still connected above.
             host_socket.send_text(json.dumps({"action": "vote", "value": "3"}))

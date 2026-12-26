@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import { DECK, cardLabel } from "../deck";
 
 interface AboutProps {
@@ -8,12 +10,12 @@ const STEPS: Array<[string, string, string]> = [
   [
     "01",
     "Create or join",
-    "A host signs in and opens a room. Guests join with the six character code at the top of the host's screen, with no account of their own.",
+    "A host signs in and opens a room. Guests join with the six-character code at the top of the host's screen, with no account of their own.",
   ],
   [
     "02",
     "Queue the stories",
-    "The host adds the stories the team wants to size and picks which one is on the table.",
+    "The host adds stories to the queue. The first story opens for voting right away, and later stories wait until the host starts them.",
   ],
   [
     "03",
@@ -23,16 +25,27 @@ const STEPS: Array<[string, string, string]> = [
   [
     "04",
     "Reveal together",
-    "The host flips the whole table in one go. The average and the agreement score appear at once, and the result is written to the record.",
+    "The host flips the whole table in one go. Every card appears at once, with the average of the numeric cards and the agreement score when numeric cards are in.",
   ],
 ];
 
 export default function About({ onBack }: AboutProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    document.title = "About planning poker · PointGoblin";
+    headingRef.current?.focus();
+  }, []);
+
   return (
-    <main className="flex-1 py-10 lg:py-14">
-      <div className="pg-enter max-w-3xl">
+    <main id="main" className="flex-1 py-[clamp(2rem,6vw,3.5rem)]">
+      <div className="pg-enter max-w-3xl min-w-0">
         <p className="pg-kicker text-brassdeep">About · Planning poker</p>
-        <h1 className="mt-3 font-display text-[2.8rem] leading-[1.0] font-black sm:text-display">
+        <h1
+          ref={headingRef}
+          tabIndex={-1}
+          className="mt-3 font-display text-display leading-[1.02] font-black break-words outline-none"
+        >
           Estimate in secret.
           <span className="block text-evergreen italic">Reveal together.</span>
         </h1>
@@ -57,7 +70,7 @@ export default function About({ onBack }: AboutProps) {
               className="flex items-baseline gap-4 border-t border-line py-3.5 last:border-b"
             >
               <span className="font-display text-heading font-black text-brassdeep">{num}</span>
-              <div>
+              <div className="min-w-0">
                 <h3 className="font-display text-body font-bold">{title}</h3>
                 <p className="mt-0.5 text-body leading-relaxed text-inksoft">{text}</p>
               </div>
@@ -67,10 +80,12 @@ export default function About({ onBack }: AboutProps) {
 
         <h2 className="mt-10 font-display text-heading font-black">The deck</h2>
         <p className="mt-2 text-body leading-relaxed text-inksoft">
-          The standard Fibonacci style deck, plus a question mark for "this needs more detail before
-          it can be sized" and a pass card for sitting a story out.
+          The standard Fibonacci-style deck, plus a question mark for &quot;this needs more detail
+          before it can be sized&quot; and a pass card for sitting a story out. Question mark and
+          Pass cards are shown at the reveal but left out of the average. Agreement is the share of
+          numeric cards that picked the most common value.
         </p>
-        <div className="mt-4 flex flex-wrap gap-2" aria-label="The voting deck">
+        <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="The voting deck">
           {DECK.map((value) => (
             <span
               key={value}
@@ -85,8 +100,8 @@ export default function About({ onBack }: AboutProps) {
 
         <h2 className="mt-10 font-display text-heading font-black">Under the hood</h2>
         <p className="mt-2 text-body leading-relaxed text-inksoft">
-          PointGoblin is a real time backend project. FastAPI serves the rooms, each participant
-          holds one WebSocket connection, Redis pub sub carries room events between API instances,
+          PointGoblin is a real-time backend project. FastAPI serves the rooms, each participant
+          holds one WebSocket connection, Redis pub/sub carries room events between API instances,
           and PostgreSQL keeps the record. JWT auth separates host accounts from room-scoped guest
           tokens.
         </p>
@@ -94,7 +109,7 @@ export default function About({ onBack }: AboutProps) {
         <button
           type="button"
           onClick={onBack}
-          className="pg-btn pg-print-sm mt-10 bg-evergreen px-4 py-3 font-display text-body font-bold text-paper hover:bg-felt"
+          className="pg-btn pg-print-sm mt-10 min-h-11 bg-evergreen px-4 py-3 font-display text-body font-bold text-paper hover:bg-felt"
         >
           Back to start
         </button>

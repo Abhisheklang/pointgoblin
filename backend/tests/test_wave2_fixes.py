@@ -79,7 +79,8 @@ def test_s1_eight_thread_vote_race_loses_no_vote():
 
             return work
 
-        errors = _run_threads([make_worker(story_id, str(n)) for n in range(8)])
+        deck = ["0", "1", "2", "3", "5", "8", "13", "21"]
+        errors = _run_threads([make_worker(story_id, deck[n]) for n in range(8)])
         assert errors == []
         db = SessionLocal()
         votes = repositories.list_votes(db, story_id)
@@ -250,6 +251,9 @@ class _FakeRedis:
         if deadline is not None and deadline <= _time.monotonic():
             return None
         return self.store.get(key)
+
+    async def mget(self, keys):
+        return [await self.get(key) for key in keys]
 
     async def delete(self, key):
         self.store.pop(key, None)

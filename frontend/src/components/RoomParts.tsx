@@ -1,23 +1,31 @@
+import { disambiguatedNames, formatAgreement, formatAverage, initialOf } from "../display";
 import type { Participant, RoundState, StoryItem } from "../types";
 
 export function PresenceList({
   participants,
   votedIds,
+  myId,
+  revealed,
 }: {
   participants: Participant[];
   votedIds: string[];
+  myId: string | null;
+  revealed: boolean;
 }) {
   if (participants.length === 0) {
     return <p className="text-small text-inksoft">Waiting for people to arrive.</p>;
   }
+  const labels = disambiguatedNames(participants);
   return (
     <ul className="flex flex-col gap-2.5" aria-label="People in this room">
       {participants.map((person) => {
         const hasVoted = votedIds.includes(person.id);
+        const isMe = myId !== null && person.id === myId;
+        const label = labels.get(person.id) ?? person.name;
         return (
           <li
             key={person.id}
-            className="pg-pop flex items-center justify-between gap-2 border-[1.5px] border-ink bg-card px-3 py-2"
+            className="pg-pop flex min-w-0 items-center justify-between gap-2 border-[1.5px] border-ink bg-card px-3 py-2"
           >
             <span className="flex min-w-0 items-center gap-2.5">
               <span
@@ -26,15 +34,21 @@ export function PresenceList({
                 }`}
                 aria-hidden="true"
               >
-                {person.name.charAt(0).toUpperCase()}
+                {initialOf(person.name)}
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-body leading-tight font-medium">
-                  {person.name}
+                <span
+                  className="block text-body leading-tight font-medium break-words"
+                  title={label}
+                >
+                  {label}
+                  {isMe && (
+                    <span className="ml-2 border border-evergreen px-1.5 py-0.5 align-middle text-[0.7rem] font-bold tracking-wide text-evergreen uppercase">
+                      You
+                    </span>
+                  )}
                 </span>
-                {person.is_host && (
-                  <span className="pg-kicker block text-[0.58rem] text-brassdeep">Host</span>
-                )}
+                {person.is_host && <span className="pg-kicker block text-brassdeep">Host</span>}
               </span>
             </span>
             {hasVoted ? (
@@ -43,10 +57,14 @@ export function PresenceList({
                   className="pg-cardback inline-block h-5 w-3.5 rounded-[3px] border border-ink"
                   aria-hidden="true"
                 />
-                <span className="pg-kicker text-[0.62rem] text-evergreen">Card in</span>
+                <span className="pg-kicker text-evergreen">
+                  {revealed ? "Revealed" : "Card in"}
+                </span>
               </span>
             ) : (
-              <span className="pg-kicker shrink-0 text-[0.62rem] text-inksoft">Thinking</span>
+              <span className="pg-kicker shrink-0 text-inksoft">
+                {revealed ? "No card" : "Thinking"}
+              </span>
             )}
           </li>
         );
@@ -59,15 +77,20 @@ export function StoryQueue({
   stories,
   isHost,
   onActivate,
+  disabled,
+  confirmStoryId,
 }: {
   stories: StoryItem[];
   isHost: boolean;
   onActivate: (storyId: string) => void;
+  disabled: boolean;
+  confirmStoryId: string | null;
 }) {
   if (stories.length === 0) {
     return (
       <p className="text-small text-inksoft">
-        No stories yet. The host adds the first story and voting opens right away.
+        No stories yet. The host adds the first story and voting opens right away. Later stories
+        wait in this queue until the host starts them.
       </p>
     );
   }
@@ -76,17 +99,18 @@ export function StoryQueue({
       {stories.map((story, index) => (
         <li
           key={story.id}
-          className={`pg-pop flex items-center justify-between gap-3 border-b border-line py-2.5 last:border-b-0 ${
+          className={`pg-pop flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line py-2.5 last:border-b-0 ${
             story.status === "active" || story.status === "revealed" ? "bg-parchment/70" : ""
           }`}
         >
-          <span className="flex min-w-0 items-baseline gap-3">
+          <span className="flex min-w-0 flex-1 basis-40 items-baseline gap-3">
             <span className="font-display text-heading font-bold text-brassdeep" aria-hidden="true">
               {String(index + 1).padStart(2, "0")}
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-body font-medium">{story.title}</span>
-              <span className="pg-kicker text-[0.62rem] text-inksoft">
+              {/* Full title always readable, never silently cut (B14). */}
+              <span className="block text-body font-medium break-words">{story.title}</span>
+              <span className="pg-kicker text-inksoft">
                 {story.status === "active" && "Voting now"}
                 {story.status === "revealed" && "Revealed"}
                 {story.status === "pending" && "Waiting"}
@@ -97,10 +121,24 @@ export function StoryQueue({
           {isHost && (story.status === "pending" || story.status === "done") && (
             <button
               type="button"
+              disabled={disabled}
               onClick={() => onActivate(story.id)}
-              className="pg-btn pg-print-sm min-h-11 shrink-0 bg-paper px-3 py-1.5 text-small font-semibold text-ink hover:bg-parchment"
+              aria-label={
+                confirmStoryId === story.id
+                  ? `Confirm switching to ${story.title}. The current round will be replaced.`
+                  : `${story.status === "done" ? "Run again" : "Start"} ${story.title}`
+              }
+              className={`pg-btn pg-print-sm min-h-11 shrink-0 px-3 py-1.5 text-small font-semibold ${
+                confirmStoryId === story.id
+                  ? "bg-clay text-paper"
+                  : "bg-paper text-ink hover:bg-parchment"
+              }`}
             >
-              {story.status === "done" ? "Run again" : "Start"}
+              {confirmStoryId === story.id
+                ? "Confirm switch"
+                : story.status === "done"
+                  ? "Run again"
+                  : "Start"}
             </button>
           )}
         </li>
@@ -109,56 +147,87 @@ export function StoryQueue({
   );
 }
 
-export function ResultsPanel({ round }: { round: RoundState }) {
-  const results = round.results;
-  if (!round.revealed || results === null) {
+export function ResultsPanel({ round, myId }: { round: RoundState; myId: string | null }) {
+  if (!round.revealed) {
     return null;
   }
+  const results = round.results;
+  if (results === null) {
+    // Revealed but no numbers yet: say so instead of showing nothing (B15).
+    return (
+      <section aria-label="Results" className="pg-print bg-card p-[clamp(1rem,4vw,1.5rem)]">
+        <p className="pg-kicker text-brassdeep">The reveal</p>
+        <p role="status" className="mt-2 text-body text-inksoft">
+          Cards are face up. Waiting for the results to arrive. If this stays here, check the
+          connection status above.
+        </p>
+      </section>
+    );
+  }
+  const labels = disambiguatedNames(results.votes);
+  const agreement = formatAgreement(results.agreement);
   return (
-    <section aria-label="Results" className="pg-enter pg-print relative bg-card p-5 sm:p-6">
+    <section
+      aria-label="Results"
+      className="pg-enter pg-print relative min-w-0 bg-card p-[clamp(1rem,4vw,1.5rem)]"
+    >
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <p className="pg-kicker text-brassdeep">The reveal</p>
-          <div className="mt-2 flex items-end gap-3">
-            <p className="font-display text-[4.2rem] leading-[0.85] font-black text-ink">
-              {results.average === null ? "·" : results.average}
+          <div className="mt-2 flex flex-wrap items-end gap-3">
+            <p className="font-display text-[clamp(2.4rem,9vw,4.2rem)] leading-[0.9] font-black break-words text-ink">
+              {formatAverage(results.average)}
             </p>
             <p className="pb-1 text-small font-medium text-inksoft">
-              average of
+              average of the
               <br />
-              the table
+              numeric cards
             </p>
           </div>
         </div>
-        {results.agreement !== null && (
+        {agreement !== null && (
           <div
-            className="pg-stamp flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-full border-[3px] border-double border-evergreen text-evergreen"
+            className="pg-stamp flex h-[clamp(5.5rem,22vw,6.5rem)] w-[clamp(5.5rem,22vw,6.5rem)] shrink-0 flex-col items-center justify-center rounded-full border-[3px] border-double border-evergreen px-1 text-center text-evergreen"
             role="img"
-            aria-label={`Agreement ${results.agreement} percent`}
+            aria-label={`Agreement ${agreement}`}
           >
-            <span className="font-display text-title leading-none font-black">
-              {results.agreement}%
+            <span className="font-display text-[clamp(1.4rem,6vw,1.875rem)] leading-none font-black">
+              {agreement}
             </span>
-            <span className="pg-kicker mt-1 text-[0.55rem]">Agreement</span>
+            <span className="pg-kicker mt-1">Agreement</span>
           </div>
         )}
       </div>
+      <p className="mt-3 max-w-prose text-small leading-relaxed text-inksoft">
+        The average counts numeric cards only. Question mark and Pass cards are shown below but left
+        out of the average. Agreement is the share of all cards in that picked the most common
+        numeric value, so Pass and question mark cards lower it.
+        {results.average === null &&
+          " Nobody played a numeric card this round, so there is no average to show."}
+      </p>
       <div className="pg-flip-scene mt-5">
-        <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-          {results.votes.map((vote, index) => (
-            <li
-              key={vote.id}
-              className="pg-flip border-[1.5px] border-ink bg-paper px-3 py-3 text-center"
-              style={{ animationDelay: `${index * 70}ms` }}
-            >
-              <span className="block font-display text-title leading-none font-black">
-                {vote.value === "pass" ? "Pass" : vote.value}
-              </span>
-              <span className="pg-kicker mt-1.5 block truncate text-[0.6rem] text-inksoft">
-                {vote.name}
-              </span>
-            </li>
-          ))}
+        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-2.5">
+          {results.votes.map((vote, index) => {
+            const isMe = myId !== null && vote.id === myId;
+            const label = labels.get(vote.id) ?? vote.name;
+            return (
+              <li
+                key={vote.id}
+                className={`pg-flip min-w-0 border-[1.5px] px-3 py-3 text-center ${
+                  isMe ? "border-evergreen bg-parchment" : "border-ink bg-paper"
+                }`}
+                style={{ animationDelay: `${Math.min(index * 70, 700)}ms` }}
+              >
+                <span className="block font-display text-title leading-none font-black break-words">
+                  {vote.value === "pass" ? "Pass" : vote.value}
+                </span>
+                <span className="pg-kicker mt-1.5 block text-inksoft break-words" title={label}>
+                  {label}
+                  {isMe ? " (You)" : ""}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       </div>
       {results.votes.length === 0 && (
@@ -170,11 +239,15 @@ export function ResultsPanel({ round }: { round: RoundState }) {
 
 export function RoomSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[330px_1fr]" aria-hidden="true">
-      <div className="pg-skeleton h-64 border-[1.5px] border-line bg-parchment" />
-      <div className="flex flex-col gap-5">
-        <div className="pg-skeleton h-24 border-[1.5px] border-line bg-parchment" />
-        <div className="pg-skeleton h-56 border-[1.5px] border-line bg-parchment" />
+    <div role="status" aria-label="Connecting to the room" aria-busy="true">
+      <span className="sr-only">Connecting to the room. Loading the table.</span>
+      <div
+        className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-[minmax(17rem,22rem)_minmax(0,1fr)]"
+        aria-hidden="true"
+      >
+        <div className="pg-skeleton h-56 border-[1.5px] border-line bg-parchment md:col-span-2 lg:col-span-1 lg:col-start-2" />
+        <div className="pg-skeleton h-64 border-[1.5px] border-line bg-parchment lg:col-start-1 lg:row-start-1" />
+        <div className="pg-skeleton h-40 border-[1.5px] border-line bg-parchment lg:col-start-1" />
       </div>
     </div>
   );

@@ -18,8 +18,30 @@ from app.database import engine, init_db
 def clean_db():
     models.Base.metadata.drop_all(bind=engine)
     init_db()
+    _clear_process_state()
     yield
+    _clear_process_state()
     models.Base.metadata.drop_all(bind=engine)
+
+
+def _clear_process_state():
+    """Reset bus, limiter and socket globals between tests (T2)."""
+    from app import ws as ws_mod
+    from app.events import bus
+    from app.rate_limit import limiter
+
+    if hasattr(bus, "_presence"):
+        bus._presence.clear()
+    if hasattr(bus, "_tickets"):
+        bus._tickets.clear()
+    if hasattr(bus, "_versions"):
+        bus._versions.clear()
+    if hasattr(bus, "_subs"):
+        bus._subs.clear()
+    limiter._memory.clear()
+    ws_mod._presence_refs.clear()
+    ws_mod._pending_broadcasts.clear()
+    ws_mod._dirty_broadcasts.clear()
 
 
 @pytest.fixture()
@@ -53,3 +75,12 @@ def host_and_room(client: TestClient) -> tuple[dict, dict]:
     host = register_host(client)
     room = make_room(client, host["access_token"])
     return host, room
+
+
+def ws_url(client: TestClient, code: str, token: str) -> str:
+    """Exchange a session token for a single use websocket ticket (H7)."""
+    response = client.post(
+        "/api/auth/ws-ticket", json={"room_code": code}, headers=auth_headers(token)
+    )
+    assert response.status_code == 200, response.text
+    return f"/ws/rooms/{code}?ticket={response.json()['ticket']}"

@@ -1,6 +1,7 @@
 """Wave 3 vibe audit fixes: regression tests for the confirmed findings."""
 
 import pytest
+from conftest import ws_url
 from pydantic import ValidationError
 
 from app.config import Settings
@@ -59,7 +60,7 @@ def test_v2_v3_blank_story_over_websocket_gets_an_error_frame(client, host_and_r
 
     host, room = host_and_room
     code = room["room"]["code"]
-    with client.websocket_connect(f"/ws/rooms/{code}?token={host['access_token']}") as socket:
+    with client.websocket_connect(ws_url(client, code, host["access_token"])) as socket:
         socket.receive_text()
         socket.send_text(json.dumps({"action": "add_story", "title": "   "}))
         frame = {}
@@ -82,7 +83,7 @@ def test_v3_refused_action_gets_an_error_frame(client, host_and_room):
     headers = {"Authorization": f"Bearer {host['access_token']}"}
     client.post(f"/api/rooms/{code}/stories", json={"title": "Guarded"}, headers=headers)
     guest = client.post("/api/rooms/join", json={"code": code, "name": "Gary Guest"}).json()
-    with client.websocket_connect(f"/ws/rooms/{code}?token={guest['access_token']}") as socket:
+    with client.websocket_connect(ws_url(client, code, guest["access_token"])) as socket:
         socket.receive_text()
         socket.send_text(json.dumps({"action": "reveal"}))
         frame = {}
@@ -108,8 +109,8 @@ def test_u2_voted_state_is_keyed_by_participant_id_not_name(client, host_and_roo
     state = client.post(
         f"/api/rooms/{code}/vote", json={"value": "5"}, headers=first_headers
     ).json()
-    expected_id = display_id(decode_token(first["access_token"])["sub"])
-    other_id = display_id(decode_token(second["access_token"])["sub"])
+    expected_id = display_id(decode_token(first["access_token"])["sub"], code)
+    other_id = display_id(decode_token(second["access_token"])["sub"], code)
     assert expected_id != other_id
     assert state["round"]["voted"] == [expected_id]
     revealed = client.post(f"/api/rooms/{code}/reveal", headers=headers).json()

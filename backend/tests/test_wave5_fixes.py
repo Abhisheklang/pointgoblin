@@ -1,7 +1,7 @@
 """Wave 5 suspect verdict fixes: regression tests for the proven findings."""
 
 import pytest
-from conftest import auth_headers
+from conftest import auth_headers, ws_url
 
 
 def _register_stranger(client, email="stranger@example.com"):
@@ -31,7 +31,8 @@ def test_sec6_non_member_user_cannot_read_room(client, host_and_room):
     _host, code, _headers = _host_with_story(client, host_and_room)
     stranger = _register_stranger(client)
     response = client.get(f"/api/rooms/{code}", headers=auth_headers(stranger["access_token"]))
-    assert response.status_code == 403
+    # Same 404 as a missing room: no existence oracle (H6).
+    assert response.status_code == 404
 
 
 def test_sec6_non_member_user_cannot_vote(client, host_and_room):
@@ -42,7 +43,7 @@ def test_sec6_non_member_user_cannot_vote(client, host_and_room):
         json={"value": "5"},
         headers=auth_headers(stranger["access_token"]),
     )
-    assert response.status_code == 403
+    assert response.status_code == 404
     state = client.get(f"/api/rooms/{code}", headers=headers).json()
     assert state["round"]["vote_count"] == 0
 
@@ -50,14 +51,20 @@ def test_sec6_non_member_user_cannot_vote(client, host_and_room):
 def test_sec6_non_member_user_websocket_is_refused(client, host_and_room):
     _host, code, _headers = _host_with_story(client, host_and_room)
     stranger = _register_stranger(client)
-    from starlette.websockets import WebSocketDisconnect
-
-    with pytest.raises(WebSocketDisconnect) as excinfo:
-        with client.websocket_connect(
-            f"/ws/rooms/{code}?token={stranger['access_token']}"
-        ) as socket:
-            socket.receive_text()
-    assert excinfo.value.code == 4403
+    # No ticket is issued to a non-member, and the refusal is the same
+    # 404 a missing room gets (H6, H7).
+    response = client.post(
+        "/api/auth/ws-ticket",
+        json={"room_code": code},
+        headers=auth_headers(stranger["access_token"]),
+    )
+    assert response.status_code == 404
+    missing = client.post(
+        "/api/auth/ws-ticket",
+        json={"room_code": "ZZZZZZ"},
+        headers=auth_headers(stranger["access_token"]),
+    )
+    assert missing.status_code == 404
 
 
 def test_sec6_member_user_can_read_and_vote(client, host_and_room):
@@ -87,14 +94,14 @@ def test_sec6_host_still_reads_and_votes_and_reveal_stays_host_only(client, host
     guest = client.post("/api/rooms/join", json={"code": code, "name": "Gus Guest"}).json()
     reveal = client.post(f"/api/rooms/{code}/reveal", headers=auth_headers(guest["access_token"]))
     assert reveal.status_code == 403
-    # Control that held before the fix: a guest token for this room gets a
-    # 403 on a different room.
+    # A guest token for this room gets the missing room answer on a
+    # different room (H6).
     other = client.post("/api/rooms", json={"name": "Other room"}, headers=headers).json()
     cross = client.get(
         f"/api/rooms/{other['room']['code']}",
         headers=auth_headers(guest["access_token"]),
     )
-    assert cross.status_code == 403
+    assert cross.status_code == 404
 
 
 # ---- PG-S2: HTTP body size limit ----
@@ -162,6 +169,13 @@ class _SyncFakeRedis:
         self.store[key] = self.store.get(key, 0) + 1
         return self.store[key]
 
+    def eval(self, script, numkeys, key, window):
+        # Mirror the Lua script: increment, attach expiry on creation.
+        count = self.incr(key)
+        if count == 1 or self.ttls.get(key) is None:
+            self.ttls[key] = window
+        return count
+
     def ttl(self, key):
         if key not in self.store:
             return -2
@@ -169,10 +183,15 @@ class _SyncFakeRedis:
 
 
 def _limiter_with(redis_client):
+    import threading
+
     from app.rate_limit import RateLimiter
 
     limiter = RateLimiter.__new__(RateLimiter)
     limiter._memory = {}
+    limiter._lock = threading.Lock()
+    limiter._last_prune = 0.0
+    limiter.degraded = False
     limiter._redis = redis_client
     return limiter
 
@@ -185,9 +204,11 @@ def test_sec5_counter_key_always_has_a_ttl(monkeypatch):
     limiter = _limiter_with(fake)
     for _ in range(3):
         limiter.check("auth:9.9.9.9", 100)
-    assert fake.store["ratelimit:auth:9.9.9.9"] == 3
+    # Keys are hashed before storage, so assert on the one stored key.
+    (stored_key,) = list(fake.store)
+    assert fake.store[stored_key] == 3
     # Never -1: the key was created with its expiry already attached.
-    assert fake.ttl("ratelimit:auth:9.9.9.9") > 0
+    assert fake.ttl(stored_key) > 0
 
 
 def test_sec5_redis_drop_falls_back_to_memory_limiter(monkeypatch):
@@ -199,7 +220,7 @@ def test_sec5_redis_drop_falls_back_to_memory_limiter(monkeypatch):
     monkeypatch.setattr(get_settings(), "rate_limit_enabled", True)
 
     class DeadRedis:
-        def set(self, *args, **kwargs):
+        def eval(self, *args, **kwargs):
             raise redis_lib.exceptions.ConnectionError("redis went away")
 
         def incr(self, *args, **kwargs):
@@ -251,9 +272,12 @@ def test_k3_forward_send_failure_ends_the_connection(client, host_and_room):
         async def receive(self):
             return await self.inbox.get()
 
+    ticket_url = ws_url(client, code, guest["access_token"])
+    ticket = ticket_url.split("ticket=", 1)[1]
+
     async def scenario():
         stub = StubWS()
-        task = asyncio.create_task(ws_mod.room_socket(stub, code, guest["access_token"]))
+        task = asyncio.create_task(ws_mod.room_socket(stub, code, ticket))
         # The join broadcast reaches forward_events and its send raises.
         await asyncio.sleep(1.0)
         # Asserted inside the loop, before asyncio.run tears it down, so a
@@ -285,6 +309,9 @@ class _AsyncFakeRedis:
 
     async def get(self, key):
         return self.store.get(key)
+
+    async def mget(self, keys):
+        return [self.store.get(key) for key in keys]
 
     async def delete(self, key):
         self.store.pop(key, None)

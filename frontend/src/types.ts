@@ -44,6 +44,9 @@ export interface YouMessage {
   id: string;
   name: string;
   is_host: boolean;
+  /** The server may include my current vote so a refresh restores it (B10). */
+  my_vote?: string | null;
+  story_id?: string | null;
 }
 
 export interface ErrorMessage {
@@ -52,7 +55,16 @@ export interface ErrorMessage {
   message: string;
 }
 
-export type SocketMessage = RoomState | YouMessage | ErrorMessage;
+export interface PongMessage {
+  type: "pong";
+}
+
+export interface AckMessage {
+  type: "ack";
+  action?: string;
+}
+
+export type SocketMessage = RoomState | YouMessage | ErrorMessage | PongMessage | AckMessage;
 
 export interface Session {
   token: string;

@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PointGoblin · Real Time Planning Poker, a Backend Portfolio Project</title>
+    <title>PointGoblin · Real-Time Planning Poker, a Backend Portfolio Project</title>
     <meta
       name="description"
-      content="PointGoblin is a real time planning poker project built with FastAPI, WebSockets, Redis and PostgreSQL. Open a room, invite guests with a code, vote in secret and reveal every story point at once."
+      content="PointGoblin is a real-time planning poker project built with FastAPI, WebSockets, Redis and PostgreSQL. Open a room, invite guests with a code, vote in secret and reveal every story point at once."
     />
     <meta
       name="keywords"
@@ -17,17 +17,22 @@
     <meta property="og:title" content="Planning Poker Online · PointGoblin" />
     <meta
       property="og:description"
-      content="A real time planning poker application built as a backend portfolio project with FastAPI, WebSockets, Redis pub sub and PostgreSQL. Architecture, engineering decisions, a load test script and a live demo."
+      content="A real-time planning poker application built as a backend portfolio project with FastAPI, WebSockets, Redis pub/sub and PostgreSQL. Architecture, engineering decisions, a load test script and the app itself."
     />
     <meta property="og:image" content="/icon-512.png" />
     <meta name="twitter:card" content="summary" />
+    <meta name="twitter:image" content="/icon-512.png" />
+    <meta name="theme-color" content="#0d3524" />
     <meta name="twitter:title" content="Planning Poker Online · PointGoblin" />
     <meta
       name="twitter:description"
       content="Guests join a planning poker room with a code, votes stay hidden, and the host reveals every estimate at once."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -42,7 +47,7 @@
         "name": "PointGoblin",
         "applicationCategory": "BusinessApplication",
         "operatingSystem": "Any",
-        "description": "Real time planning poker for remote agile teams. Hidden votes, a host reveal, and the average and agreement for every story."
+        "description": "Real-time planning poker for remote agile teams. Hidden votes, a host reveal, and the average and agreement score when numeric cards are in."
       }
     </script>
     <style>
@@ -51,12 +56,11 @@
         --parchment: #efe6cc;
         --card: #fffdf4;
         --ink: #152a1e;
-        --inksoft: #5c6b57;
+        --inksoft: #47543f;
         --evergreen: #17573a;
         --felt: #0d3524;
-        --leaf: #6a994e;
-        --brass: #ce9f3e;
-        --brassdeep: #a67c2e;
+        --brass: #dcb254;
+        --brassdeep: #74520f;
         --line: #d9cfb2;
         --serif: "Fraunces", "Iowan Old Style", Georgia, serif;
         --sans: "Inter Tight", "Segoe UI", system-ui, sans-serif;
@@ -68,6 +72,9 @@
       * {
         box-sizing: border-box;
       }
+      html {
+        overflow-x: clip;
+      }
       body {
         margin: 0;
         font-family: var(--sans);
@@ -76,25 +83,53 @@
         background-size: 22px 22px;
         color: var(--ink);
         line-height: 1.6;
+        overflow-x: clip;
+        overflow-wrap: break-word;
+      }
+      img,
+      svg {
+        max-width: 100%;
+      }
+      a:focus-visible {
+        outline: 3px solid var(--evergreen);
+        outline-offset: 2px;
+      }
+      .skip {
+        position: absolute;
+        left: 1rem;
+        top: -100px;
+        z-index: 50;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        padding: 0.5rem 1rem;
+        background: var(--ink);
+        color: var(--paper);
+        font-weight: 600;
+      }
+      .skip:focus-visible {
+        top: 1rem;
       }
       .wrap {
-        max-width: 1120px;
+        /* Fluid at every width, capped before ultrawide stretches it. */
+        width: min(100%, 1120px);
         margin: 0 auto;
-        padding: 0 20px;
+        padding: 0 clamp(16px, 4vw, 32px);
       }
       .kicker {
         font-family: var(--mono);
         font-size: 0.72rem;
         font-weight: 600;
-        letter-spacing: 0.22em;
+        letter-spacing: 0.18em;
         text-transform: uppercase;
       }
       header.site {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
-        padding: 18px 0;
+        gap: 8px 16px;
+        padding: 12px 0;
         border-bottom: 2px solid var(--ink);
       }
       .brand {
@@ -119,24 +154,29 @@
         font-weight: 600;
         letter-spacing: 0.18em;
         text-transform: uppercase;
-        margin-left: 22px;
-        display: inline-block;
-        padding: 12px 2px;
+        margin-left: clamp(10px, 2.5vw, 22px);
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 10px 2px;
       }
       nav a:hover {
         color: var(--evergreen);
       }
       .hero {
         display: grid;
-        grid-template-columns: 1.15fr 0.85fr;
-        gap: 32px;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        gap: clamp(20px, 4vw, 40px);
         align-items: center;
-        padding: 54px 0 30px;
+        padding: clamp(32px, 6vw, 56px) 0 30px;
+      }
+      .hero > div {
+        min-width: 0;
       }
       .hero h1 {
         font-family: var(--serif);
         font-weight: 900;
-        font-size: clamp(2.7rem, 6vw, 4.4rem);
+        font-size: clamp(2.35rem, 7vw, 4.4rem);
         line-height: 0.98;
         letter-spacing: -0.01em;
         margin: 14px 0 20px;
@@ -158,7 +198,9 @@
         gap: 12px;
       }
       .cta {
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
         font-family: var(--serif);
         font-weight: 700;
         font-size: 1.05rem;
@@ -189,15 +231,16 @@
       /* The fan: five cards spread from one point on the table. */
       .fan {
         position: relative;
-        height: 330px;
+        height: clamp(230px, 42vw, 330px);
+        max-width: 100%;
       }
       .fan .fcard {
         position: absolute;
         left: 50%;
         bottom: 26px;
-        width: 148px;
-        height: 208px;
-        margin-left: -74px;
+        width: clamp(92px, 26vw, 148px);
+        aspect-ratio: 148 / 208;
+        translate: -50% 0;
         border: 2px solid var(--ink);
         border-radius: 12px;
         transform-origin: 50% 88%;
@@ -216,7 +259,7 @@
       .fan .face {
         background: var(--card);
         color: var(--ink);
-        font-size: 4.4rem;
+        font-size: clamp(2.6rem, 9vw, 4.4rem);
       }
       .fan .face small {
         position: absolute;
@@ -252,8 +295,8 @@
         right: 2%;
         top: 6px;
         z-index: 4;
-        width: 104px;
-        height: 104px;
+        width: clamp(92px, 24vw, 112px);
+        height: clamp(92px, 24vw, 112px);
         border: 3px double var(--evergreen);
         border-radius: 50%;
         color: var(--evergreen);
@@ -272,7 +315,7 @@
       }
       .fan .stamp span {
         font-family: var(--mono);
-        font-size: 0.55rem;
+        font-size: 0.7rem;
         letter-spacing: 0.18em;
         text-transform: uppercase;
         margin-top: 3px;
@@ -337,7 +380,7 @@
       }
       ol.rows li {
         display: grid;
-        grid-template-columns: 84px 240px 1fr;
+        grid-template-columns: clamp(48px, 8vw, 84px) minmax(0, 240px) minmax(0, 1fr);
         gap: 18px;
         align-items: baseline;
         padding: 18px 0;
@@ -371,7 +414,7 @@
       }
       .cols {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
         gap: 0;
         padding: 36px 0 42px;
       }
@@ -396,39 +439,6 @@
         color: var(--brassdeep);
         display: block;
         margin-bottom: 10px;
-      }
-      details {
-        background: var(--card);
-        border: 1.5px solid var(--ink);
-        box-shadow: 4px 4px 0 rgba(21, 42, 30, 0.9);
-        padding: 15px 19px;
-        margin-bottom: 12px;
-      }
-      summary {
-        cursor: pointer;
-        font-family: var(--serif);
-        font-weight: 700;
-        font-size: 1.08rem;
-        list-style: none;
-        display: flex;
-        justify-content: space-between;
-        gap: 12px;
-      }
-      summary::-webkit-details-marker {
-        display: none;
-      }
-      summary::after {
-        content: "+";
-        font-family: var(--serif);
-        font-weight: 900;
-        color: var(--brassdeep);
-      }
-      details[open] summary::after {
-        content: "×";
-      }
-      details p {
-        color: var(--inksoft);
-        margin: 9px 0 4px;
       }
       footer.site {
         background: var(--felt);
@@ -459,13 +469,14 @@
       footer.site a {
         color: var(--paper);
         font-weight: 600;
-        display: inline-block;
-        padding: 12px 2px;
-        margin: -12px -2px;
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 10px 2px;
       }
       .proof {
         display: grid;
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
         gap: 22px;
         border-top: 2px solid var(--ink);
         border-bottom: 2px solid var(--ink);
@@ -498,31 +509,6 @@
         line-height: 1.65;
         margin: 0 0 14px;
       }
-      .dtable {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 8px;
-      }
-      .dtable th,
-      .dtable td {
-        text-align: left;
-        padding: 10px 12px;
-        border-top: 1.5px solid var(--ink);
-        font-size: 0.95rem;
-      }
-      .dtable tr:last-child th,
-      .dtable tr:last-child td {
-        border-bottom: 1.5px solid var(--ink);
-      }
-      .dtable th {
-        font-weight: 600;
-        color: var(--ink);
-        width: 55%;
-      }
-      .dtable td {
-        font-family: "IBM Plex Mono", monospace;
-        color: var(--evergreen);
-      }
       .cmd {
         font-family: "IBM Plex Mono", monospace;
         font-size: 0.85rem;
@@ -531,76 +517,71 @@
         padding: 12px 14px;
         margin: 0 0 16px;
         overflow-x: auto;
-        white-space: nowrap;
+        white-space: pre;
+        max-width: 100%;
       }
-      @media (max-width: 860px) {
-        .hero {
-          grid-template-columns: 1fr;
-          padding-top: 38px;
-        }
-        .fan {
-          height: 264px;
-        }
-        .fan .fcard {
-          width: 112px;
-          height: 158px;
-          margin-left: -56px;
-        }
-        .fan .face {
-          font-size: 3.2rem;
-        }
-        .fan .stamp {
-          width: 88px;
-          height: 88px;
-        }
-        ol.rows li {
-          grid-template-columns: 56px 1fr;
-        }
-        ol.rows p {
-          grid-column: 2;
-        }
-        .cols {
-          grid-template-columns: 1fr;
-          gap: 26px;
-        }
-        .proof {
-          grid-template-columns: 1fr 1fr;
-        }
+      .cmd:focus-visible {
+        outline: 3px solid var(--evergreen);
+        outline-offset: 2px;
+      }
+      @media (max-width: 1023px) {
         .cols article {
-          padding: 0;
+          padding: 18px 0 0;
           border-left: none;
           border-top: 1.5px solid var(--ink);
-          padding-top: 18px;
         }
         .cols article:first-child {
           border-top: none;
           padding-top: 0;
         }
-        nav a {
-          margin-left: 14px;
+        .cols {
+          gap: 26px;
+          padding: 28px 0 36px;
         }
       }
-      @media (max-width: 640px) {
+      @media (max-width: 767px) {
+        .hero {
+          grid-template-columns: minmax(0, 1fr);
+          padding-top: 32px;
+        }
+        ol.rows li {
+          grid-template-columns: clamp(44px, 12vw, 56px) minmax(0, 1fr);
+        }
+        ol.rows p {
+          grid-column: 2;
+        }
+        .block-head {
+          flex-wrap: wrap;
+        }
         header.site {
           flex-direction: column;
           align-items: stretch;
-          gap: 10px;
-          padding: 14px 0;
+          gap: 6px;
+          padding: 12px 0;
         }
         header.site nav {
           display: flex;
           flex-wrap: wrap;
-          gap: 0 16px;
+          gap: 0 clamp(10px, 4vw, 18px);
         }
         header.site nav a {
           margin-left: 0;
           white-space: nowrap;
-          font-size: 0.62rem;
-          letter-spacing: 0.06em;
-          padding: 14px 0;
+          letter-spacing: 0.08em;
+        }
+      }
+      @media (max-width: 479px) {
+        .proof {
+          grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+          gap: 14px;
         }
         .proof b {
           font-size: 1.45rem;
+        }
+        .cta {
+          flex: 1 1 auto;
+          justify-content: center;
+          text-align: center;
         }
       }
       @media (prefers-reduced-motion: reduce) {
@@ -618,6 +599,7 @@
     </style>
   </head>
   <body>
+    <a class="skip" href="#main">Skip to main content</a>
     <div class="wrap">
       <header class="site">
         <a class="brand" href="/" aria-label="PointGoblin home">
@@ -626,31 +608,31 @@
         </a>
         <nav aria-label="Sections">
           <a href="#overview">Overview</a>
-          <a href="#demo">Live demo</a>
+          <a href="#demo">Try the app</a>
           <a href="#architecture">Architecture</a>
           <a href="#loadtest">Load test</a>
           <a href="#run">Run locally</a>
         </nav>
       </header>
 
-      <main>
+      <main id="main">
         <section class="hero">
           <div>
             <p class="kicker" style="color: var(--brassdeep)">
-              Real time planning poker · FastAPI · WebSockets · Redis
+              Real-time planning poker · FastAPI · WebSockets · Redis
             </p>
             <h1>
-              Real time planning poker.
+              Real-time planning poker.
               <span class="line2">Built as a backend project.</span>
             </h1>
             <p class="lede">
-              FastAPI and WebSockets serve the rooms, Redis pub sub carries events between API
+              FastAPI and WebSockets serve the rooms, Redis pub/sub carries events between API
               instances, PostgreSQL stores the record, and JWT auth separates hosts from guests.
-              This page explains the architecture and the engineering decisions, and links to a
-              working live demo.
+              This page explains the architecture and the engineering decisions. The app itself is
+              one click away, running wherever this page is served from.
             </p>
             <div class="cta-row">
-              <a class="cta primary" href="/app.html">Open the live demo</a>
+              <a class="cta primary" href="/app.html?mode=register">Open the app</a>
               <a class="cta secondary" href="#loadtest">Read the load test</a>
             </div>
           </div>
@@ -667,7 +649,7 @@
           <p><b>Hidden</b><span>votes stay secret until the reveal</span></p>
           <p><b>Guest</b><span>teammates join with a room code</span></p>
           <p><b>Reveal</b><span>the host flips every card at once</span></p>
-          <p><b>Average</b><span>with an agreement score for the round</span></p>
+          <p><b>Average</b><span>and agreement when numeric cards are in</span></p>
         </section>
       </main>
     </div>
@@ -694,8 +676,8 @@
           </div>
           <p class="body">
             PointGoblin was built to demonstrate backend engineering on a small, complete system: a
-            real time API, state shared across processes, a database record, authentication, and a
-            load test script. Planning poker is the workload because it is genuinely real time.
+            real-time API, state shared across processes, a database record, authentication, and a
+            load test script. Planning poker is the workload because it is genuinely real-time.
             Every participant holds a live connection, votes arrive at unpredictable moments, and
             the reveal is a broadcast to the whole room at once.
           </p>
@@ -711,14 +693,17 @@
               <span class="num">01</span>
               <h3>Rooms and guests</h3>
               <p>
-                Hosts register and sign in. Guests join a room with a six character code and a
+                Hosts register and sign in. Guests join a room with a six-character code and a
                 scoped token that works for that room only.
               </p>
             </li>
             <li>
               <span class="num">02</span>
               <h3>Story queue</h3>
-              <p>The host adds stories to a queue and chooses which story is being voted on.</p>
+              <p>
+                The host adds stories to a queue. The first story opens for voting right away, and
+                later stories wait until the host starts them.
+              </p>
             </li>
             <li>
               <span class="num">03</span>
@@ -732,8 +717,9 @@
               <span class="num">04</span>
               <h3>Reveal and record</h3>
               <p>
-                The host reveal computes the average and the agreement score on the server and
-                writes the results to PostgreSQL.
+                The host reveal shows every card at once. The server computes the average of the
+                numeric cards and the agreement score, and writes the results to PostgreSQL.
+                Question mark and Pass cards are shown but left out of the average.
               </p>
             </li>
             <li>
@@ -750,19 +736,22 @@
       <div class="wrap">
         <section class="block" id="demo" style="padding-top: 38px">
           <div class="block-head">
-            <h2>Live demo</h2>
-            <span class="kicker" style="color: var(--brassdeep)">The working application</span>
+            <h2>Try the app</h2>
+            <span class="kicker" style="color: var(--brassdeep)">The application itself</span>
           </div>
           <p class="body">
-            The demo is the application itself, running against the API described on this page. It
-            takes two browser windows to show the real time behaviour: one window as the host, one
-            as a guest.
+            The app runs against the API described on this page, wherever the stack is served from.
+            It takes two browser windows to show the real-time behaviour: one window as the host,
+            one as a guest.
           </p>
           <ol class="rows">
             <li>
               <span class="num">01</span>
               <h3>Register and create a room</h3>
-              <p>Open the demo, register as a host, and create a room. Note the room code.</p>
+              <p>
+                Open the app. It starts on the register form for new hosts. Register, create a room,
+                and note the room code.
+              </p>
             </li>
             <li>
               <span class="num">02</span>
@@ -773,21 +762,21 @@
               <span class="num">03</span>
               <h3>Add a story and vote</h3>
               <p>
-                The host adds a story and activates it. Both windows vote. Each window shows a card
-                count and no values.
+                The host adds the first story and voting opens right away. Both windows vote. Each
+                window shows a card count and no values.
               </p>
             </li>
             <li>
               <span class="num">04</span>
               <h3>Reveal</h3>
               <p>
-                The host reveals. Both windows flip every card at the same moment and show the
-                average and the agreement score.
+                The host reveals. Both windows flip every card at the same moment, with the average
+                and agreement score when numeric cards are in.
               </p>
             </li>
           </ol>
           <div class="cta-row" style="margin-top: 26px">
-            <a class="cta primary" href="/app.html">Open the live demo</a>
+            <a class="cta primary" href="/app.html?mode=register">Open the app</a>
             <a class="cta secondary" href="/app.html?mode=join">Join with a code</a>
           </div>
         </section>
@@ -823,7 +812,7 @@
               <h3>Database</h3>
               <p>
                 PostgreSQL, through SQLAlchemy, stores users, rooms, stories, and votes. Results are
-                written at reveal time. WebSocket handlers use short lived sessions, so a connected
+                written at reveal time. WebSocket handlers use short-lived sessions, so a connected
                 client never holds a database connection.
               </p>
             </li>
@@ -840,16 +829,16 @@
               <h3>Second instance</h3>
               <p>
                 A client connected to one instance receives events handled by another instance
-                through Redis. The cross instance check in the loadtest folder proves this against
+                through Redis. The cross-instance check in the loadtest folder proves this against
                 two live processes.
               </p>
             </li>
           </ol>
-          <h2 style="margin-top: 40px">Engineering decisions and trade offs</h2>
+          <h2 style="margin-top: 40px">Engineering decisions and trade-offs</h2>
           <div class="cols" style="margin-top: 18px">
             <article>
               <span class="kicker">Scaling</span>
-              <h3>Redis pub sub across instances</h3>
+              <h3>Redis pub/sub across instances</h3>
               <p>
                 Keeping room events in process memory would cap the system at one API process.
                 Publishing to Redis costs a network hop per event and buys horizontal scaling: any
@@ -890,11 +879,11 @@
             The load test script, in the loadtest folder of the repository, opens WebSocket clients
             against one room on one API process, measures connection time, times a single vote
             travelling to every client, then has every client vote at once and times full
-            convergence. Run it against a local stack to see the timings on your own machine:
+            convergence. Run it against a local stack, from the repository root, to see the timings
+            on your own machine:
           </p>
-          <p class="cmd">
-            python ../loadtest/load_test.py --clients 300 --base http://localhost:8000
-          </p>
+          <pre class="cmd" tabindex="0">
+python loadtest/load_test.py --clients 300 --base http://localhost:8000</pre>
           <p class="body">
             A second script checks the scaling path: a guest connected to one API instance votes,
             and a host connected to another instance receives the update through Redis.
@@ -932,50 +921,12 @@
               <span class="kicker">Responsive</span>
               <h3>Phone and desktop widths</h3>
               <p>
-                Landing, demo entry, and room screens are laid out for phone, tablet, and desktop
-                widths, with the full voting deck usable on a phone.
+                Landing, app entry, and room screens use a fluid layout that adapts from a small
+                phone through tablet and desktop to ultrawide, with the voting deck first on a phone
+                and every control a comfortable touch target.
               </p>
             </article>
           </div>
-        </section>
-
-        <section class="block" id="limits">
-          <div class="block-head">
-            <h2>Known limits</h2>
-            <span class="kicker" style="color: var(--brassdeep)">Stated plainly</span>
-          </div>
-          <ol class="rows">
-            <li>
-              <span class="num">01</span>
-              <h3>Docker Compose not run here</h3>
-              <p>
-                The Compose file is written and validated, but Docker was not available in the build
-                environment, so it was never run there. Every service in it was run and verified
-                directly instead.
-              </p>
-            </li>
-            <li>
-              <span class="num">02</span>
-              <h3>Fonts load at runtime</h3>
-              <p>
-                The display fonts load from a public font service when the page opens. Fallbacks are
-                declared, and the layout holds without them.
-              </p>
-            </li>
-            <li>
-              <span class="num">03</span>
-              <h3>Trial configuration for media</h3>
-              <p>
-                Screenshots and the recording were captured against SQLite with the in memory event
-                bus. The PostgreSQL and Redis path runs the same code with Redis as the event bus.
-              </p>
-            </li>
-            <li>
-              <span class="num">04</span>
-              <h3>No public deployment</h3>
-              <p>The project runs locally or under Compose. Nothing here is hosted.</p>
-            </li>
-          </ol>
         </section>
 
         <section class="block" id="stack">
@@ -988,8 +939,9 @@
               <span class="kicker">Backend</span>
               <h3>Python and FastAPI</h3>
               <p>
-                FastAPI on Python 3.12, served by uvicorn. SQLAlchemy over PostgreSQL, Redis for pub
-                sub and presence, PyJWT and bcrypt for auth, Pydantic for schemas.
+                FastAPI on Python 3.11 or newer (the Docker image uses 3.12), served by uvicorn.
+                SQLAlchemy over PostgreSQL, Redis for pub sub and presence, PyJWT and bcrypt for
+                auth, Pydantic for schemas.
               </p>
             </article>
             <article>
@@ -997,7 +949,7 @@
               <h3>React and TypeScript</h3>
               <p>
                 React with strict TypeScript, built by Vite and styled with Tailwind CSS and a small
-                token based design system. This landing page is static HTML.
+                token-based design system. This landing page is static HTML.
               </p>
             </article>
             <article>
@@ -1017,15 +969,19 @@
             <span class="kicker" style="color: var(--brassdeep)">Two ways</span>
           </div>
           <p class="body">With Docker Compose, from the repository root:</p>
-          <p class="cmd">cp .env.example .env &nbsp;·&nbsp; docker compose up --build</p>
+          <pre class="cmd" tabindex="0">
+cp .env.example .env
+docker compose up --build</pre>
           <p class="body">
             Then open localhost:8080. Without Docker, run the backend with Python 3.11 or newer,
-            PostgreSQL, and Redis:
+            PostgreSQL, and Redis. From the repository root, in two terminals:
           </p>
-          <p class="cmd">
-            cd backend &nbsp;·&nbsp; uvicorn app.main:app --port 8000 &nbsp;·&nbsp; cd frontend
-            &nbsp;·&nbsp; npm run dev
-          </p>
+          <pre class="cmd" tabindex="0">
+cd backend
+uvicorn app.main:app --port 8000</pre>
+          <pre class="cmd" tabindex="0">
+cd frontend
+npm run dev</pre>
           <p class="body">
             Then open localhost:5173. Setting EVENT_BUS to memory runs everything inside one
             process, which is the configuration the test suite uses. Full instructions, including
@@ -1040,7 +996,7 @@
         <div class="inner">
           <div>
             <span class="brandline">Point<em>Goblin</em></span>
-            <p>Real time planning poker, built as a backend portfolio project.</p>
+            <p>Real-time planning poker, built as a backend portfolio project.</p>
           </div>
           <span> Developed by <a href="https://github.com/Abhisheklang">Abhisheklang</a> </span>
         </div>

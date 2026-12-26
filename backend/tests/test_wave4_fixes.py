@@ -4,6 +4,8 @@ import asyncio
 import json
 import time
 
+from conftest import ws_url
+
 from app.config import get_settings
 
 
@@ -24,7 +26,7 @@ def test_pg_a1_live_participant_stays_present_past_the_ttl(client, host_and_room
     code = room["room"]["code"]
     monkeypatch.setattr(get_settings(), "presence_ttl_seconds", 2)
     guest = _join_guest(client, code)
-    with client.websocket_connect(f"/ws/rooms/{code}?token={guest['access_token']}") as socket:
+    with client.websocket_connect(ws_url(client, code, guest["access_token"])) as socket:
         socket.receive_text()
         # Well past the 2 second TTL, with the socket open the whole time.
         time.sleep(3.5)
@@ -54,7 +56,7 @@ def test_pg_a1_disconnected_participant_leaves_the_list(client, host_and_room, m
     code = room["room"]["code"]
     monkeypatch.setattr(get_settings(), "presence_ttl_seconds", 2)
     guest = _join_guest(client, code, name="Leaving Guest")
-    with client.websocket_connect(f"/ws/rooms/{code}?token={guest['access_token']}") as socket:
+    with client.websocket_connect(ws_url(client, code, guest["access_token"])) as socket:
         socket.receive_text()
         assert "Leaving Guest" in _participant_names(client, host, code)
     assert "Leaving Guest" not in _participant_names(client, host, code)
@@ -66,7 +68,7 @@ def test_pg_a2_binary_frame_does_not_kill_the_connection(client, host_and_room):
     headers = {"Authorization": f"Bearer {host['access_token']}"}
     client.post(f"/api/rooms/{code}/stories", json={"title": "Binary proof"}, headers=headers)
     guest = _join_guest(client, code, name="Binary Guest")
-    with client.websocket_connect(f"/ws/rooms/{code}?token={guest['access_token']}") as socket:
+    with client.websocket_connect(ws_url(client, code, guest["access_token"])) as socket:
         socket.receive_text()
         socket.send_bytes(b"\x00\x01binary")
         socket.send_text(json.dumps({"action": "vote", "value": "5"}))

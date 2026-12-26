@@ -35,11 +35,20 @@ print(json.dumps({path: client.get(path).status_code for path in paths}))
 
 
 def _statuses_under_environment(environment: str) -> dict:
-    env = dict(os.environ)
+    import tempfile
+
+    # Unique database per run and a scrubbed environment, so parallel
+    # runs cannot collide and developer machine state cannot leak in.
+    tmpdir = tempfile.mkdtemp(prefix="pointgoblin-docs-probe-")
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key in ("PATH", "HOME", "LANG", "LC_ALL", "SYSTEMROOT")
+    }
     env.update(
         {
             "ENVIRONMENT": environment,
-            "DATABASE_URL": "sqlite:////tmp/pg_docs_probe.db",
+            "DATABASE_URL": f"sqlite:///{tmpdir}/probe.db",
             "EVENT_BUS": "memory",
             "RATE_LIMIT_ENABLED": "false",
             "JWT_SECRET": "test-secret-for-local-tests-0123456789",

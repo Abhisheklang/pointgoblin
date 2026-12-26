@@ -1,6 +1,6 @@
-// The deck values mirror the server canonical deck in
-// backend/app/services.py (DECK). Display labels are derived here, so the
-// landing strip and the room can never disagree on a value (V4).
+// Display deck for the home and About pages. It mirrors the server deck
+// in backend/app/services.py (DECK); the room itself renders the deck
+// the server sends in room state, which is the source of truth there.
 export const DECK = ["0", "1", "2", "3", "5", "8", "13", "21", "?", "pass"];
 
 export function cardLabel(value: string): string {

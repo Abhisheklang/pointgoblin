@@ -9,15 +9,33 @@ from sqlalchemy.orm import Session
 
 from app import repositories, services
 from app.database import get_db
-from app.errors import forbidden, unauthorized
+from app.errors import not_found, unauthorized
 from app.security import decode_token
 
 bearer = HTTPBearer(auto_error=False)
+
+ROOM_NOT_FOUND = "That room code does not exist"
+
+
+def _resolve_actor(token: str, db: Session) -> dict[str, Any]:
+    try:
+        payload = decode_token(token)
+    except jwt.PyJWTError:
+        raise unauthorized("That sign in token is not valid") from None
+    # A deleted account's token and a revoked token stop working at once,
+    # with a 401 instead of a 500 deep in a route (M1, M16).
+    if repositories.is_token_revoked(db, payload):
+        raise unauthorized("That sign in token is not valid")
+    if payload.get("scope") == "user":
+        if repositories.get_user_by_id(db, str(payload.get("sub", ""))) is None:
+            raise unauthorized("That sign in token is not valid")
+    return payload
 
 
 def get_actor(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+    db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     """Resolve the caller from a bearer token, or raise 401.
 
@@ -27,28 +45,27 @@ def get_actor(
     token = credentials.credentials if credentials else ""
     if not token:
         raise unauthorized()
-    try:
-        payload = decode_token(token)
-    except jwt.PyJWTError:
-        raise unauthorized("That sign in token is not valid") from None
-    return payload
+    return _resolve_actor(token, db)
 
 
 def get_optional_actor(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
+    db: Session = Depends(get_db),
 ) -> dict[str, Any] | None:
     """Resolve the caller when a token is present, else None.
 
     Used by routes that work anonymously but behave differently for a
     signed in caller (joining a room records membership, SEC6). A present
-    but invalid token is treated as no token.
+    but invalid token is a 401, not a silent downgrade to anonymous: an
+    expired session joining as a guest with no membership and no signal
+    is confusing and loses the account's seat (M9).
     """
     if not credentials:
+        if request.headers.get("authorization"):
+            raise unauthorized("That sign in token is not valid")
         return None
-    try:
-        return decode_token(credentials.credentials)
-    except jwt.PyJWTError:
-        return None
+    return _resolve_actor(credentials.credentials, db)
 
 
 def get_room_actor(
@@ -58,19 +75,18 @@ def get_room_actor(
 ) -> dict[str, Any]:
     """Resolve the caller for a /rooms/{code} route.
 
-    Guest tokens are bound to the room they were issued for, mirroring the
-    websocket check in ws.py: a guest token for another room gets a 403.
-    User tokens are not room bound, so they need a membership record for
-    the room (SEC6): the host qualifies, as does an account that joined
-    the room while signed in. A room that does not exist falls through so
-    the route raises its usual 404.
+    Guest tokens are bound to the room they were issued for. User tokens
+    need a membership record (SEC6). A missing room, an expired room, a
+    guest token for another room and a non-member account all answer the
+    same 404, so probing cannot tell whether a code exists (H6).
     """
     if actor.get("scope") == "guest" and actor.get("room") != code.upper():
-        raise forbidden("That guest token belongs to a different room")
-    if actor.get("scope") == "user":
-        room = repositories.get_room_by_code(db, code)
-        if room is not None and not services.is_room_member(db, room, actor):
-            raise forbidden("Join this room before reading or voting in it")
+        raise not_found(ROOM_NOT_FOUND)
+    room = repositories.get_room_by_code(db, code)
+    if room is None or services.room_expired(room):
+        raise not_found(ROOM_NOT_FOUND)
+    if actor.get("scope") == "user" and not services.is_room_member(db, room, actor):
+        raise not_found(ROOM_NOT_FOUND)
     return actor
 
 

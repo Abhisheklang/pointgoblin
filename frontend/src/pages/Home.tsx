@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { ApiProblem, createRoom, joinRoom, login, register } from "../api";
 import Logo from "../components/Logo";
@@ -8,6 +8,9 @@ import About from "./About";
 
 interface HomeProps {
   onSession: (session: Session) => void;
+  initialMode?: "create" | "join";
+  initialRegister?: boolean;
+  initialCode?: string;
 }
 
 type Mode = "create" | "join";
@@ -37,117 +40,197 @@ function DeckStrip() {
   );
 }
 
-export default function Home({ onSession }: HomeProps) {
-  // The landing page links here with ?mode=join for its "Join with a code"
-  // button, so the join form is what that link promised.
-  const [mode, setMode] = useState<Mode>(() =>
-    new URLSearchParams(window.location.search).get("mode") === "join" ? "join" : "create",
-  );
+export default function Home({
+  onSession,
+  initialMode = "create",
+  initialRegister = false,
+  initialCode = "",
+}: HomeProps) {
+  // Landing links promise a form: ?mode=join opens join, ?mode=register
+  // opens create with the register form, ?code= prefills the room code.
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [showAbout, setShowAbout] = useState(false);
   const [authName, setAuthName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [hasAccount, setHasAccount] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [hasAccount, setHasAccount] = useState(!initialRegister);
   const [roomName, setRoomName] = useState("");
   const [guestName, setGuestName] = useState("");
-  const [roomCode, setRoomCode] = useState("");
+  const [roomCode, setRoomCode] = useState(initialCode);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Auth that already succeeded while room creation failed (B5). Keeping
+  // it means a retry creates the room instead of re-registering an email
+  // that now exists and locking the new host out.
+  const [pendingAuth, setPendingAuth] = useState<{ token: string; name: string } | null>(null);
+  const requestSeq = useRef(0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const firstRender = useRef(true);
+
+  useEffect(() => {
+    if (showAbout) {
+      return; // About sets its own title and focus.
+    }
+    document.title = mode === "join" ? "Join a room · PointGoblin" : "Create a room · PointGoblin";
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    headingRef.current?.focus();
+  }, [mode, showAbout]);
+
+  function fail(problem: unknown) {
+    setError(problem instanceof ApiProblem ? problem.message : "Something went wrong. Try again.");
+  }
 
   async function handleCreate(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) {
+      return;
+    }
+    const cleanRoomName = roomName.trim();
+    const cleanName = authName.trim();
+    const cleanEmail = email.trim();
+    if (!pendingAuth && !hasAccount && !cleanName) {
+      setError("Enter your name. Spaces alone do not count.");
+      return;
+    }
+    if (!cleanRoomName) {
+      setError("Enter a room name. Spaces alone do not count.");
+      return;
+    }
     setError("");
     setBusy(true);
+    const seq = ++requestSeq.current;
     try {
-      const auth = hasAccount
-        ? await login(email, password)
-        : await register(authName, email, password);
-      const created = await createRoom(auth.access_token, roomName);
+      let auth = pendingAuth;
+      if (!auth) {
+        const result = hasAccount
+          ? await login(cleanEmail, password)
+          : await register(cleanName, cleanEmail, password);
+        auth = { token: result.access_token, name: result.name };
+        // Keep the token before attempting the room, so a room failure
+        // is resumable instead of a lockout (B5).
+        if (seq === requestSeq.current) {
+          setPendingAuth(auth);
+        }
+      }
+      const created = await createRoom(auth.token, cleanRoomName);
+      if (seq !== requestSeq.current) {
+        return;
+      }
       onSession({
-        token: auth.access_token,
+        token: auth.token,
         name: auth.name,
         code: created.room.code,
         isHostAccount: true,
       });
     } catch (problem) {
-      setError(
-        problem instanceof ApiProblem ? problem.message : "Something went wrong. Try again.",
-      );
+      if (seq === requestSeq.current) {
+        fail(problem);
+      }
     } finally {
-      setBusy(false);
+      if (seq === requestSeq.current) {
+        setBusy(false);
+      }
     }
   }
 
   async function handleJoin(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) {
+      return;
+    }
+    const cleanGuestName = guestName.trim();
+    const cleanCode = roomCode.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if (!cleanGuestName) {
+      setError("Enter your name. Spaces alone do not count.");
+      return;
+    }
+    if (cleanCode.length !== 6) {
+      setError("Room codes are six characters. Check the code and try again.");
+      return;
+    }
     setError("");
     setBusy(true);
+    const seq = ++requestSeq.current;
     try {
-      const joined = await joinRoom(roomCode, guestName);
+      const joined = await joinRoom(cleanCode, cleanGuestName);
+      if (seq !== requestSeq.current) {
+        return;
+      }
       onSession({
         token: joined.access_token,
-        name: guestName,
+        name: cleanGuestName,
         code: joined.room.code,
         isHostAccount: false,
       });
     } catch (problem) {
-      setError(
-        problem instanceof ApiProblem ? problem.message : "Something went wrong. Try again.",
-      );
+      if (seq === requestSeq.current) {
+        fail(problem);
+      }
     } finally {
-      setBusy(false);
+      if (seq === requestSeq.current) {
+        setBusy(false);
+      }
     }
   }
 
   const inputClass =
-    "pg-input w-full border-[1.5px] border-ink bg-paper px-3 py-2.5 text-body text-ink placeholder:text-inksoft";
-  const labelClass = "pg-kicker mb-1.5 block text-[0.65rem] text-inksoft";
+    "pg-input min-h-11 w-full min-w-0 border-[1.5px] border-ink bg-paper px-3 py-2.5 text-body text-ink placeholder:text-inksoft disabled:opacity-60";
+  const labelClass = "pg-kicker mb-1.5 block text-inksoft";
+  const errorId = error ? "home-error" : undefined;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col px-4 sm:px-6">
-      <header className="flex items-center justify-between gap-3 border-b-2 border-ink py-4">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[min(100rem,100%)] flex-col px-[clamp(1rem,4vw,3rem)]">
+      <a href="#main" className="pg-skip">
+        Skip to main content
+      </a>
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b-2 border-ink py-3">
         <Logo />
-        {showAbout ? (
-          <button
-            type="button"
-            onClick={() => setShowAbout(false)}
-            className="pg-kicker min-h-11 min-w-0 px-1 text-right text-[0.65rem] text-inksoft transition-colors hover:text-evergreen"
-          >
-            Back to start
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setShowAbout(true)}
-            className="pg-kicker min-h-11 min-w-0 px-1 text-right text-[0.65rem] text-inksoft transition-colors hover:text-evergreen"
-          >
-            About planning poker
-          </button>
-        )}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setShowAbout(!showAbout);
+            setError("");
+          }}
+          className="pg-kicker min-h-11 min-w-0 px-2 text-right text-inksoft transition-colors hover:text-evergreen disabled:opacity-50"
+        >
+          {showAbout ? "Back to start" : "About planning poker"}
+        </button>
       </header>
 
       {showAbout ? (
         <About onBack={() => setShowAbout(false)} />
       ) : (
         <>
-          <main className="grid flex-1 items-start gap-10 py-10 lg:grid-cols-2 lg:py-14">
-            <section className="pg-enter">
+          <main
+            id="main"
+            className="grid flex-1 items-start gap-[clamp(1.75rem,5vw,3.5rem)] py-[clamp(1.75rem,6vw,3.5rem)] lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]"
+          >
+            <section className="pg-enter min-w-0">
               <p className="pg-kicker text-brassdeep">
-                Real time planning poker · FastAPI · WebSockets · Redis
+                Real-time planning poker · FastAPI · WebSockets · Redis
               </p>
-              <h1 className="mt-3 font-display text-[3.4rem] leading-[0.98] font-black sm:text-display">
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="mt-3 font-display text-display leading-[0.98] font-black break-words outline-none"
+              >
                 Votes stay hidden.
                 <span className="block text-evergreen italic">Until the host reveals.</span>
               </h1>
               <p className="mt-5 max-w-md text-body leading-relaxed text-inksoft">
                 A host opens a room and adds a story. Everyone picks a card in secret, the host
-                reveals all the cards at once, and the average and agreement score appear with the
-                results.
+                reveals all the cards at once, and the results show every card, with the average and
+                agreement score when numeric cards are in.
               </p>
               <div className="mt-8">
                 {[
                   ["01", "Votes stay hidden, so the loudest voice cannot anchor the room."],
-                  ["02", "Guests join with a six character code. No account needed."],
+                  ["02", "Guests join with a six-character code. No account needed."],
                 ].map(([num, text]) => (
                   <p
                     key={num}
@@ -156,7 +239,7 @@ export default function Home({ onSession }: HomeProps) {
                     <span className="font-display text-heading font-black text-brassdeep">
                       {num}
                     </span>
-                    <span>{text}</span>
+                    <span className="min-w-0">{text}</span>
                   </p>
                 ))}
               </div>
@@ -165,7 +248,11 @@ export default function Home({ onSession }: HomeProps) {
               </div>
             </section>
 
-            <section className="pg-enter pg-print bg-card p-5 sm:p-7" aria-label="Start">
+            <section
+              className="pg-enter pg-print w-full min-w-0 bg-card p-[clamp(1rem,4vw,1.75rem)] md:mx-auto md:max-w-xl lg:mx-0 lg:max-w-none"
+              aria-label="Start"
+              aria-busy={busy}
+            >
               <div
                 className="grid grid-cols-2 gap-2.5"
                 role="group"
@@ -173,12 +260,13 @@ export default function Home({ onSession }: HomeProps) {
               >
                 <button
                   type="button"
+                  disabled={busy}
                   aria-pressed={mode === "create"}
                   onClick={() => {
                     setMode("create");
                     setError("");
                   }}
-                  className={`pg-btn border-[1.5px] border-ink px-3 py-2.5 font-display text-body font-bold ${
+                  className={`pg-btn min-h-11 border-[1.5px] border-ink px-3 py-2.5 font-display text-body font-bold break-words ${
                     mode === "create" ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-parchment"
                   }`}
                 >
@@ -186,12 +274,13 @@ export default function Home({ onSession }: HomeProps) {
                 </button>
                 <button
                   type="button"
+                  disabled={busy}
                   aria-pressed={mode === "join"}
                   onClick={() => {
                     setMode("join");
                     setError("");
                   }}
-                  className={`pg-btn border-[1.5px] border-ink px-3 py-2.5 font-display text-body font-bold ${
+                  className={`pg-btn min-h-11 border-[1.5px] border-ink px-3 py-2.5 font-display text-body font-bold break-words ${
                     mode === "join" ? "bg-ink text-paper" : "bg-paper text-ink hover:bg-parchment"
                   }`}
                 >
@@ -201,136 +290,224 @@ export default function Home({ onSession }: HomeProps) {
 
               {error && (
                 <p
+                  id="home-error"
                   role="alert"
-                  className="mt-4 border-[1.5px] border-clay bg-paper px-3 py-2 text-small font-medium text-clay"
+                  className="mt-4 border-[1.5px] border-clay bg-paper px-3 py-2 text-small font-semibold text-clay"
                 >
                   {error}
                 </p>
               )}
 
               {mode === "create" ? (
-                <form onSubmit={handleCreate} className="mt-6 flex flex-col gap-4">
-                  {!hasAccount && (
+                <form onSubmit={handleCreate} className="mt-6">
+                  {/* The whole form locks while a request is in flight (B8). */}
+                  <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
+                    {pendingAuth ? (
+                      <p
+                        role="status"
+                        className="border-[1.5px] border-evergreen bg-paper px-3 py-2 text-small font-semibold text-evergreen"
+                      >
+                        Your account is ready, {pendingAuth.name}. The room was not created yet. Fix
+                        the room name if needed and press Create room again. You will not be asked
+                        to register twice.
+                      </p>
+                    ) : (
+                      <>
+                        {!hasAccount && (
+                          <div>
+                            <label className={labelClass} htmlFor="auth-name">
+                              Your name
+                            </label>
+                            <input
+                              id="auth-name"
+                              className={inputClass}
+                              value={authName}
+                              onChange={(event) => setAuthName(event.target.value)}
+                              required
+                              maxLength={80}
+                              autoComplete="name"
+                              aria-describedby={errorId}
+                              aria-invalid={error ? true : undefined}
+                              placeholder="Harriet Host"
+                            />
+                          </div>
+                        )}
+                        <div>
+                          <label className={labelClass} htmlFor="auth-email">
+                            Email
+                          </label>
+                          <input
+                            id="auth-email"
+                            type="email"
+                            className={inputClass}
+                            value={email}
+                            onChange={(event) => setEmail(event.target.value)}
+                            required
+                            maxLength={254}
+                            autoComplete="email"
+                            inputMode="email"
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            aria-describedby={errorId}
+                            aria-invalid={error ? true : undefined}
+                            placeholder="you@company.com"
+                          />
+                        </div>
+                        <div>
+                          <label className={labelClass} htmlFor="auth-password">
+                            Password
+                          </label>
+                          <div className="flex min-w-0 gap-2">
+                            <input
+                              id="auth-password"
+                              type={showPassword ? "text" : "password"}
+                              className={`${inputClass} flex-1`}
+                              value={password}
+                              onChange={(event) => setPassword(event.target.value)}
+                              required
+                              minLength={hasAccount ? 1 : 8}
+                              autoComplete={hasAccount ? "current-password" : "new-password"}
+                              aria-describedby={
+                                hasAccount
+                                  ? errorId
+                                  : `password-hint${errorId ? ` ${errorId}` : ""}`
+                              }
+                              aria-invalid={error ? true : undefined}
+                              placeholder={hasAccount ? "Your password" : "Choose a password"}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword(!showPassword)}
+                              aria-pressed={showPassword}
+                              className="pg-btn pg-print-sm min-h-11 shrink-0 bg-paper px-3 py-2 text-small font-semibold text-ink hover:bg-parchment"
+                            >
+                              {showPassword ? "Hide" : "Show"}
+                            </button>
+                          </div>
+                          {!hasAccount && (
+                            <p id="password-hint" className="mt-1.5 text-small text-inksoft">
+                              At least 8 characters.
+                            </p>
+                          )}
+                        </div>
+                      </>
+                    )}
                     <div>
-                      <label className={labelClass} htmlFor="auth-name">
+                      <label className={labelClass} htmlFor="room-name">
+                        Room name
+                      </label>
+                      <input
+                        id="room-name"
+                        className={inputClass}
+                        value={roomName}
+                        onChange={(event) => setRoomName(event.target.value)}
+                        required
+                        maxLength={120}
+                        autoComplete="off"
+                        aria-describedby={errorId}
+                        aria-invalid={error ? true : undefined}
+                        placeholder="Sprint 24 planning"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="pg-btn pg-print-sm mt-1 min-h-11 bg-evergreen px-4 py-3 font-display text-body font-bold text-paper hover:bg-felt"
+                    >
+                      {busy ? "Opening your room..." : "Create room"}
+                    </button>
+                    {pendingAuth ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPendingAuth(null);
+                          setPassword("");
+                          setError("");
+                        }}
+                        className="min-h-11 px-2 py-2.5 text-small font-semibold text-inksoft underline underline-offset-4 hover:text-evergreen"
+                      >
+                        Use a different account instead
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHasAccount(!hasAccount);
+                          setError("");
+                        }}
+                        className="min-h-11 px-2 py-2.5 text-small font-semibold text-inksoft underline underline-offset-4 hover:text-evergreen"
+                      >
+                        {hasAccount
+                          ? "New here? Create a host account instead."
+                          : "Already have an account? Sign in instead."}
+                      </button>
+                    )}
+                  </fieldset>
+                </form>
+              ) : (
+                <form onSubmit={handleJoin} className="mt-6">
+                  <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
+                    <div>
+                      <label className={labelClass} htmlFor="guest-name">
                         Your name
                       </label>
                       <input
-                        id="auth-name"
+                        id="guest-name"
                         className={inputClass}
-                        value={authName}
-                        onChange={(event) => setAuthName(event.target.value)}
+                        value={guestName}
+                        onChange={(event) => setGuestName(event.target.value)}
                         required
+                        maxLength={80}
                         autoComplete="name"
-                        placeholder="Harriet Host"
+                        aria-describedby={errorId}
+                        aria-invalid={error ? true : undefined}
+                        placeholder="Gus Guest"
                       />
                     </div>
-                  )}
-                  <div>
-                    <label className={labelClass} htmlFor="auth-email">
-                      Email
-                    </label>
-                    <input
-                      id="auth-email"
-                      type="email"
-                      className={inputClass}
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      required
-                      autoComplete="email"
-                      placeholder="you@company.com"
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass} htmlFor="auth-password">
-                      Password
-                    </label>
-                    <input
-                      id="auth-password"
-                      type="password"
-                      className={inputClass}
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      required
-                      minLength={hasAccount ? 1 : 8}
-                      autoComplete={hasAccount ? "current-password" : "new-password"}
-                      placeholder={hasAccount ? "Your password" : "At least 8 characters"}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass} htmlFor="room-name">
-                      Room name
-                    </label>
-                    <input
-                      id="room-name"
-                      className={inputClass}
-                      value={roomName}
-                      onChange={(event) => setRoomName(event.target.value)}
-                      required
-                      placeholder="Sprint 24 planning"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="pg-btn pg-print-sm mt-1 bg-evergreen px-4 py-3 font-display text-body font-bold text-paper hover:bg-felt"
-                  >
-                    {busy ? "Opening your room..." : "Create room"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHasAccount(!hasAccount);
-                      setError("");
-                    }}
-                    className="min-h-11 px-2 py-2.5 text-small font-semibold text-inksoft underline underline-offset-4 hover:text-evergreen"
-                  >
-                    {hasAccount
-                      ? "New here? Create a host account instead."
-                      : "Already have an account? Sign in instead."}
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={handleJoin} className="mt-6 flex flex-col gap-4">
-                  <div>
-                    <label className={labelClass} htmlFor="guest-name">
-                      Your name
-                    </label>
-                    <input
-                      id="guest-name"
-                      className={inputClass}
-                      value={guestName}
-                      onChange={(event) => setGuestName(event.target.value)}
-                      required
-                      autoComplete="name"
-                      placeholder="Gus Guest"
-                    />
-                  </div>
-                  <div>
-                    <label className={labelClass} htmlFor="room-code">
-                      Room code
-                    </label>
-                    <input
-                      id="room-code"
-                      className={`${inputClass} font-mono text-heading font-bold tracking-[0.3em] uppercase`}
-                      value={roomCode}
-                      onChange={(event) => setRoomCode(event.target.value.toUpperCase())}
-                      required
-                      minLength={6}
-                      maxLength={6}
-                      placeholder="ABC123"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="pg-btn pg-print-sm mt-1 bg-evergreen px-4 py-3 font-display text-body font-bold text-paper hover:bg-felt"
-                  >
-                    {busy ? "Joining..." : "Join room"}
-                  </button>
-                  <p className="text-small text-inksoft">
-                    Ask the host for the code. It is the six characters at the top of their room.
-                  </p>
+                    <div>
+                      <label className={labelClass} htmlFor="room-code">
+                        Room code
+                      </label>
+                      <input
+                        id="room-code"
+                        className={`${inputClass} font-mono text-heading font-bold tracking-[0.3em] uppercase`}
+                        value={roomCode}
+                        onChange={(event) =>
+                          setRoomCode(
+                            event.target.value
+                              .replace(/[^A-Za-z0-9]/g, "")
+                              .toUpperCase()
+                              .slice(0, 6),
+                          )
+                        }
+                        required
+                        minLength={6}
+                        maxLength={6}
+                        autoComplete="off"
+                        autoCapitalize="characters"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        inputMode="text"
+                        aria-describedby={`room-code-hint${errorId ? ` ${errorId}` : ""}`}
+                        aria-invalid={error ? true : undefined}
+                        placeholder="ABC123"
+                      />
+                      <p id="room-code-hint" className="mt-1.5 text-small text-inksoft">
+                        Six characters, letters and numbers. Spaces and symbols are removed as you
+                        type or paste.
+                      </p>
+                    </div>
+                    <button
+                      type="submit"
+                      className="pg-btn pg-print-sm mt-1 min-h-11 bg-evergreen px-4 py-3 font-display text-body font-bold text-paper hover:bg-felt"
+                    >
+                      {busy ? "Joining..." : "Join room"}
+                    </button>
+                    <p className="text-small text-inksoft">
+                      Ask the host for the code or the invite link. The code is the six characters
+                      at the top of their room.
+                    </p>
+                  </fieldset>
                 </form>
               )}
             </section>
@@ -343,7 +520,7 @@ export default function Home({ onSession }: HomeProps) {
       )}
 
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line py-5 text-small text-inksoft">
-        <span>PointGoblin. A backend portfolio project.</span>
+        <span>PointGoblin is a real-time planning poker app and a backend portfolio project.</span>
       </footer>
     </div>
   );

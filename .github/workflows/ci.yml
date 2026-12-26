@@ -5,34 +5,71 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  version:
+    name: Version sites agree
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Compare the hand-synced version sites
+        run: |
+          python - <<'PY'
+          import json, re, sys, tomllib
+          sites = {
+              "frontend/package.json": json.load(open("frontend/package.json"))["version"],
+              "frontend/package-lock.json": json.load(open("frontend/package-lock.json"))["version"],
+              "backend/pyproject.toml": tomllib.load(open("backend/pyproject.toml", "rb"))["project"]["version"],
+              "backend/app/main.py": re.search(r'version="([^"]+)"', open("backend/app/main.py").read()).group(1),
+          }
+          print(sites)
+          if len(set(sites.values())) != 1:
+              sys.exit("version sites disagree; bump them together (see CHANGELOG.md)")
+          PY
+
   backend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
     defaults:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
       - name: Lint
         run: |
-          ruff check app tests
-          black --check app tests
+          ruff check app tests ../loadtest
+          black --check --line-length 100 app tests ../loadtest
       - name: Test
         run: pytest tests -q
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           cache: npm
@@ -45,3 +82,38 @@ jobs:
           npm run format:check
       - name: Build
         run: npm run build
+
+  docker-smoke:
+    name: Docker Compose build and smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: dev
+      JWT_SECRET: ci-smoke-secret-not-for-production-use
+      POSTGRES_PASSWORD: ci-smoke-password
+      # The load script joins every client from one IP; the join rate
+      # limit would stop it. Test stack only, never a deployment.
+      RATE_LIMIT_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Validate the Compose file
+        run: docker compose config --quiet
+      - name: Build and start the stack
+        run: docker compose up --build --detach --wait
+      - name: Smoke check through nginx
+        run: |
+          curl --fail --silent http://localhost:8080/health
+          curl --fail --silent http://localhost:8080/ > /dev/null
+      - name: Small load run through nginx, Redis and PostgreSQL
+        run: |
+          pip install -r loadtest/requirements.txt
+          python loadtest/load_test.py --clients 5 --base http://localhost:8080
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose logs --tail 200
+      - name: Stop the stack
+        if: always()
+        run: docker compose down --volumes

@@ -1,5 +1,7 @@
 # PointGoblin Redesign Report
 
+> Historical record, kept as written on 24 November 2026. It does not describe the current tree. Since then the test suite has grown well past the counts quoted here, the logo sheet screenshot and the 1080p recording listed here are no longer in the repo (screenshots/ holds six captures and recordings/ holds the animated preview plus a 720p recording), the project has been published on GitHub, and the current version is 1.0.1. For the current state read README.md and CHANGELOG.md.
+
 Date: 24 November 2026. Scope: visual redesign only. The backend, the API contracts, the user flows, the tests and the load numbers from BUILD_REPORT.md are unchanged and were retested, not rebuilt. This report supersedes the design, logo, screenshot and recording sections of BUILD_REPORT.md.
 
 ## Why this happened
