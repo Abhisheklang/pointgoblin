@@ -208,7 +208,7 @@ recordings/   The animated preview shown above and the 720p recording it links t
 CHANGELOG.md  Release history and how a version is cut
 ```
 
-The current version is 1.1.0. See CHANGELOG.md for what changed and how the version is kept in sync across the frontend, the backend package, and the API.
+The current version is 1.1.1. See CHANGELOG.md for what changed and how the version is kept in sync across the frontend, the backend package, and the API.
 
 ## Credits and licence
 

@@ -25,6 +25,12 @@ GitHub release.
 
 ## Unreleased
 
+## 1.1.1 - 26 December 2026
+
+* Refreshing the room after arriving from the register link returns
+  straight to the room. Before, the saved room choice screen
+  appeared and asked which room the host meant.
+
 ## 1.1.0 - 26 December 2026
 
 * Room screen redesigned around the layout real planning poker tools

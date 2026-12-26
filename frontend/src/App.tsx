@@ -130,7 +130,11 @@ function readJoinIntent(): JoinIntent {
     mode: modeParam === "join" || rawCode ? "join" : "create",
     register: modeParam === "register",
     code: rawCode,
-    explicit: modeParam === "join" || modeParam === "register" || rawCode.length > 0,
+    // Only a join link can conflict with a saved session. A register
+    // link is how the host arrived before creating the room, so after
+    // a refresh it must return to that room, not ask which room the
+    // host meant.
+    explicit: modeParam === "join" || rawCode.length > 0,
   };
 }
 
