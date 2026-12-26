@@ -1,2 +1,2 @@
 httpx>=0.27
-websockets>=12.0
+websockets>=17.4
