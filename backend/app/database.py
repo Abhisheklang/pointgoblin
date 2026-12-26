@@ -58,7 +58,21 @@ def init_db() -> None:
     """
     from app import models  # noqa: F401
 
-    models.Base.metadata.create_all(bind=engine)
+    if engine.dialect.name == "postgresql":
+        # Two API replicas boot together in the Compose stack. Without a
+        # lock both run CREATE TABLE at once and one crashes on the race.
+        # A session advisory lock serialises schema creation; the second
+        # replica then sees every table already present.
+        with engine.connect() as connection:
+            connection.execute(text("SELECT pg_advisory_lock(727271)"))
+            try:
+                models.Base.metadata.create_all(bind=connection)
+                connection.commit()
+            finally:
+                connection.execute(text("SELECT pg_advisory_unlock(727271)"))
+                connection.commit()
+    else:
+        models.Base.metadata.create_all(bind=engine)
 
 
 def database_healthy() -> bool:
