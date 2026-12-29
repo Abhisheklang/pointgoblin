@@ -17,15 +17,11 @@ const STEPS: Array<[string, string, string]> = [
     "Queue the stories",
     "The host adds stories to the queue. The first story opens for voting right away, and later stories wait until the host starts them.",
   ],
-  [
-    "03",
-    "Vote in secret",
-    "Everyone picks a card. The room shows who has voted and a running count, never a value, so nobody can anchor on the first number they see.",
-  ],
+  ["03", "Vote", "Everyone picks a card. The room shows who has voted and a running count."],
   [
     "04",
     "Reveal together",
-    "The host flips the whole table in one go. Every card appears at once, with the average of the numeric cards and the agreement score when numeric cards are in.",
+    "The host flips the whole table in one go. Every card appears at once.",
   ],
 ];
 
@@ -50,10 +46,9 @@ export default function About({ onBack }: AboutProps) {
           <span className="block text-evergreen italic">Reveal together.</span>
         </h1>
         <p className="mt-5 text-body leading-relaxed text-inksoft">
-          Planning poker is how a team sizes a piece of work without the loudest voice setting the
-          price. The team talks a story through, everyone picks a story point card in secret, and
-          all the cards flip at the same moment. Where the numbers spread out, the team talks again
-          and votes once more, until it lands on one number it can defend.
+          Planning poker is how a team sizes a piece of work. The team talks a story through and
+          votes. Where the numbers spread out, the team talks again and votes once more, until it
+          lands on one number it can defend.
         </p>
         <p className="mt-4 text-body leading-relaxed text-inksoft">
           The hidden vote is the whole point. The first spoken estimate pulls every later one

@@ -6,7 +6,7 @@
     <title>PointGoblin · Real-Time Planning Poker, a Backend Portfolio Project</title>
     <meta
       name="description"
-      content="PointGoblin is a real-time planning poker project built with FastAPI, WebSockets, Redis and PostgreSQL. Open a room, invite guests with a code, vote in secret and reveal every story point at once."
+      content="Open a planning poker room, invite guests with a code, and estimate stories together in real time."
     />
     <meta
       name="keywords"
@@ -26,7 +26,7 @@
     <meta name="twitter:title" content="Planning Poker Online · PointGoblin" />
     <meta
       name="twitter:description"
-      content="Guests join a planning poker room with a code, votes stay hidden, and the host reveals every estimate at once."
+      content="Planning poker rooms for remote teams, with guest joining by code."
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
@@ -47,7 +47,7 @@
         "name": "PointGoblin",
         "applicationCategory": "BusinessApplication",
         "operatingSystem": "Any",
-        "description": "Real-time planning poker for remote agile teams. Hidden votes, a host reveal, and the average and agreement score when numeric cards are in."
+        "description": "Real-time planning poker for remote agile teams."
       }
     </script>
     <style>
@@ -646,10 +646,10 @@
           </div>
         </section>
         <section class="proof" aria-label="How a round works">
-          <p><b>Hidden</b><span>votes stay secret until the reveal</span></p>
           <p><b>Guest</b><span>teammates join with a room code</span></p>
-          <p><b>Reveal</b><span>the host flips every card at once</span></p>
-          <p><b>Average</b><span>and agreement when numeric cards are in</span></p>
+          <p><b>Stories</b><span>the host queues what the team sizes</span></p>
+          <p><b>Presence</b><span>see who is in the room and who has voted</span></p>
+          <p><b>Record</b><span>results are stored when a round ends</span></p>
         </section>
       </main>
     </div>
@@ -708,17 +708,13 @@
             <li>
               <span class="num">03</span>
               <h3>Hidden voting</h3>
-              <p>
-                The deck runs 0, 1, 2, 3, 5, 8, 13, 21, a question mark, and a pass card. The room
-                shows who has voted and never what they picked.
-              </p>
+              <p>The deck runs 0, 1, 2, 3, 5, 8, 13, 21, a question mark, and a pass card.</p>
             </li>
             <li>
               <span class="num">04</span>
               <h3>Reveal and record</h3>
               <p>
-                The host reveal shows every card at once. The server computes the average of the
-                numeric cards and the agreement score, and writes the results to PostgreSQL.
+                The host reveal shows every card at once and writes the results to PostgreSQL.
                 Question mark and Pass cards are shown but left out of the average.
               </p>
             </li>
@@ -769,10 +765,7 @@
             <li>
               <span class="num">04</span>
               <h3>Reveal</h3>
-              <p>
-                The host reveals. Both windows flip every card at the same moment, with the average
-                and agreement score when numeric cards are in.
-              </p>
+              <p>The host reveals. Both windows flip every card at the same moment.</p>
             </li>
           </ol>
           <div class="cta-row" style="margin-top: 26px">
@@ -996,9 +989,7 @@ npm run dev</pre>
         <div class="inner">
           <div>
             <span class="brandline">Point<em>Goblin</em></span>
-            <p>Real-time planning poker, built as a backend portfolio project.</p>
           </div>
-          <span> Developed by <a href="https://github.com/Abhisheklang">Abhisheklang</a> </span>
         </div>
       </div>
     </footer>

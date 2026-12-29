@@ -223,13 +223,12 @@ export default function Home({
                 <span className="block text-evergreen italic">Until the host reveals.</span>
               </h1>
               <p className="mt-5 max-w-md text-body leading-relaxed text-inksoft">
-                A host opens a room and adds a story. Everyone picks a card in secret, the host
-                reveals all the cards at once, and the results show every card, with the average and
-                agreement score when numeric cards are in.
+                A host opens a room and adds a story. Teammates join, pick cards, and see the
+                results when the host reveals.
               </p>
               <div className="mt-8">
                 {[
-                  ["01", "Votes stay hidden, so the loudest voice cannot anchor the room."],
+                  ["01", "The host adds stories and starts each round."],
                   ["02", "Guests join with a six-character code. No account needed."],
                 ].map(([num, text]) => (
                   <p

@@ -1050,13 +1050,13 @@ export default function Room({ session, onLeave }: RoomProps) {
       )}
 
       <footer className="flex flex-wrap items-center justify-between gap-2 px-2 py-5 text-small text-inksoft">
-        <span>PointGoblin - real-time planning poker. Hidden votes, live reveal.</span>
+        <span>PointGoblin</span>
         <a
           className="inline-flex min-h-11 min-w-11 items-center justify-center text-ink hover:text-evergreen"
-          href="https://github.com/Abhisheklang"
+          href="https://github.com/Abhisheklang/pointgoblin"
           target="_blank"
           rel="noreferrer"
-          aria-label="GitHub profile of Abhisheklang"
+          aria-label="PointGoblin repository on GitHub"
         >
           <GithubIcon />
         </a>
