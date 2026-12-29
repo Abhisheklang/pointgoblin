@@ -29,7 +29,7 @@ It exists to demonstrate, with running code:
 
 * A real-time WebSocket API in FastAPI, with REST for accounts, rooms, and stories.
 * State shared across two API instances through Redis publish and subscribe, proven by a cross instance check.
-* Server side enforcement of hidden votes, reveal maths, and agreement scoring.
+* Server side vote privacy, reveal maths, and agreement scoring.
 * Authentication split by role: JWT accounts for hosts, scoped guest tokens for one room.
 * A load test script for checking how a room behaves with many clients connected at once.
 
@@ -184,10 +184,6 @@ Motion in PointGoblin explains a change of state, nothing more. Durations and ea
 
 Planning poker is an estimation technique from agile software development. The team discusses a story, each person secretly picks a card with a story point value, and all cards are revealed together. The team then agrees on one estimate.
 
-### Why do votes stay hidden?
-
-Hidden votes stop anchoring. When the first estimate is spoken out loud, later estimates drift toward it, and the team ends up measuring confidence instead of the work. Revealing every card at once keeps each judgement independent.
-
 ### What does the agreement number mean?
 
 Agreement is the share of numeric votes that match the most common value. High agreement means the team already sees the story the same way. Low agreement is useful too, because it points at the misunderstanding the team should talk about.
@@ -210,8 +206,6 @@ CHANGELOG.md  Release history and how a version is cut
 
 The current version is 1.1.1. See CHANGELOG.md for what changed and how the version is kept in sync across the frontend, the backend package, and the API.
 
-## Credits and licence
-
-Developed by [Abhisheklang](https://github.com/Abhisheklang).
+## Licence
 
 Copyright PointGoblin Contributors. Released under the MIT licence. See the LICENSE file.
