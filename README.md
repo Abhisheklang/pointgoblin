@@ -209,3 +209,7 @@ The current version is 1.1.1. See CHANGELOG.md for what changed and how the vers
 ## Licence
 
 Copyright PointGoblin Contributors. Released under the MIT licence. See the LICENSE file.
+
+## Contact
+
+AbhishekAI0202@gmail.com
