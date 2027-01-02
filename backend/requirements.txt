@@ -1,7 +1,7 @@
 # Pinned direct dependencies. Keep in step with pyproject.toml; the test
 # suite checks the two lists agree. Transitive versions are resolved by
 # pip at build time, there is no hash lock file yet.
-fastapi==0.168.5
+fastapi==0.170.4
 uvicorn[standard]==0.58.0
 sqlalchemy==2.1.10
 psycopg[binary]==3.3.11

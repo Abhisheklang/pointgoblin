@@ -9,7 +9,7 @@ description = "Real time planning poker backend"
 requires-python = ">=3.11"
 # Pinned direct dependencies, kept in step with requirements.txt.
 dependencies = [
-  "fastapi==0.168.5",
+  "fastapi==0.170.4",
   "uvicorn[standard]==0.58.0",
   "sqlalchemy==2.1.10",
   "psycopg[binary]==3.3.11",
